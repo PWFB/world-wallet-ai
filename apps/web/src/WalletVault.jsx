@@ -3,6 +3,7 @@ import { Contract, HDNodeWallet, JsonRpcProvider, Wallet, formatEther, hashMessa
 import { createWalletBackupPayload, isWalletBackupFile, parseWalletBackupContent } from "./google-drive-wallet-backup.js";
 import { getNeonAccessToken } from "./auth-client.js";
 import { createWalletNumber, decryptMnemonic, deriveWalletAddresses, encryptMnemonic, signSolanaMessage } from "./wallet-addresses.js";
+import { filterLocalWalletVaultForAccount } from "./wallet-vault-storage.js";
 import { verifyEip1271Signature, verifyEvmMessageSignature, verifyEvmTypedDataSignature } from "./wallet-signatures.js";
 import { encodeOkxWalletCoreSelfExecution, isExpectedOkxWalletCoreDelegation, OKX_WALLETCORE_IMPLEMENTATION } from "./okx-walletcore.js";
 
@@ -22,13 +23,7 @@ function readVault() {
 }
 
 function readVaultForAccount(userId, allowedServerWalletIds = []) {
-  const allowed = new Set((Array.isArray(allowedServerWalletIds) ? allowedServerWalletIds : []).map(String));
-  const currentUserId = String(userId || "");
-  return readVault().filter(entry => {
-    if (entry?.ownerUserId) return currentUserId && String(entry.ownerUserId) === currentUserId;
-    const serverWalletId = entry?.serverWalletId || (String(entry?.walletId || "").startsWith("wallet_") ? entry.walletId : "");
-    return Boolean(serverWalletId && allowed.has(String(serverWalletId)));
-  });
+  return filterLocalWalletVaultForAccount(readVault(), userId, allowedServerWalletIds);
 }
 
 export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, onWalletSelected, activeWalletId = "", allowedServerWalletIds = [], serverWalletNumberById = {}, userId = "" }) {
