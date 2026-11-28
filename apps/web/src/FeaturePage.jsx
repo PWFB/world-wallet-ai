@@ -288,7 +288,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       setWalletId(activeId);
       const addressesLoaded = await loadAddresses(activeId, generation);
       if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
-      return { loaded: true, stale: false, addressesLoaded };
+      return { loaded: true, stale: false, addressesLoaded, activeWalletId: activeId };
     } catch (error) {
       if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
       setWallets([]);
@@ -496,7 +496,18 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         setMessage("Wallet switched. The selected wallet is active." + refreshWarning);
       }
     } catch (error) {
-      if (isCurrentSwitch()) setMessage(error.message || "Unable to switch wallet.");
+      if (!isCurrentSwitch()) return;
+      // A network error can happen after the server commits the activation.
+      // Re-read the canonical active wallet before telling the user it failed.
+      const recoveryResult = await loadWallets();
+      if (!isCurrentSwitch()) return;
+      if (!recoveryResult?.loaded) {
+        setMessage("The wallet switch outcome could not be confirmed because the active wallet list is unavailable. Refresh Wallets before continuing.");
+      } else if (String(recoveryResult.activeWalletId || "") === String(id)) {
+        setMessage("The requested wallet is active on the server, although the switch response was interrupted. Live balances may need a separate refresh.");
+      } else {
+        setMessage(error.message || "Unable to switch wallet. The server's previously active wallet remains selected.");
+      }
     } finally {
       if (isCurrentSwitch()) setBusy(false);
     }
