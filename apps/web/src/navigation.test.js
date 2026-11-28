@@ -702,6 +702,7 @@ test("Transactions sync and settlement use refreshed wallet auth and ignore stal
   const sync = source.slice(syncStart, viewStart);
 
   assert.match(settle, /const requestedWalletId = activeWalletContextRef\.current/);
+  assert.match(settle, /const actionGeneration = \+\+transactionActionGenerationRef\.current/);
   assert.match(settle, /headers: await walletAuthHeaders\(accessToken, \{ "Content-Type": "application\/json" \}\)/);
   assert.match(settle, /requestedWalletId !== activeWalletContextRef\.current/);
   assert.match(settle, /typeof data\.status !== "string"/);
@@ -709,10 +710,11 @@ test("Transactions sync and settlement use refreshed wallet auth and ignore stal
   assert.doesNotMatch(settle, /Authorization: "Bearer " \+ accessToken/);
 
   assert.match(sync, /const requestedWalletId = activeWalletContextRef\.current/);
+  assert.match(sync, /const actionGeneration = \+\+transactionActionGenerationRef\.current/);
   assert.match(sync, /headers: await walletAuthHeaders\(accessToken\)/);
   assert.match(sync, /requestedWalletId !== activeWalletContextRef\.current/);
   assert.match(sync, /!Array\.isArray\(data\.imported\) \|\| !Array\.isArray\(data\.transactions\)/);
   assert.match(sync, /await loadTransactionHistory\(\{ offset: 0, append: false \}\)/);
-  assert.match(sync, /if \(requestedWalletId === activeWalletContextRef\.current\) setSyncBusy\(false\)/);
+  assert.match(sync, /if \(actionGeneration === transactionActionGenerationRef\.current\) setSyncBusy\(false\)/);
   assert.doesNotMatch(sync, /Authorization: "Bearer " \+ accessToken/);
 });
