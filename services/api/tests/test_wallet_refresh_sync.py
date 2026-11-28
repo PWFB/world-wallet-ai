@@ -42,8 +42,6 @@ class WalletRefreshSyncTests(unittest.TestCase):
         self.assertEqual(response, expected)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
     def test_sync_reads_verified_polygon_native_balance_into_portfolio_asset(self):
@@ -154,3 +152,8 @@ if __name__ == "__main__":
         self.assertIn("Polygon PoS Mainnet RPC is not configured; POL balance sync skipped", result["warnings"])
         balance_reader.assert_not_called()
         self.assertFalse(connection.committed)
+
+
+
+if __name__ == "__main__":
+    unittest.main()
