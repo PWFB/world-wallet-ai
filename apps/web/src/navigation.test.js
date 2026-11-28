@@ -561,3 +561,41 @@ test("Wallet reload exposes list and address-load outcomes without converting fa
   assert.match(switchFlow, /if \(!reloadResult\.addressesLoaded\)/);
   assert.match(switchFlow, /The server accepted the wallet switch, but the active wallet list could not be reloaded/);
 });
+
+
+test("wallet refresh results are applied only while their owning wallet view is current", () => {
+  const refreshStart = featureSource.indexOf("const refreshActiveWallet = async");
+  const createStart = featureSource.indexOf("const createWallet = async", refreshStart);
+  const refreshFlow = featureSource.slice(refreshStart, createStart);
+  assert.match(refreshFlow, /if \(!shouldApply\(\)\) return false/);
+  assert.ok(refreshFlow.indexOf("if (!shouldApply()) return false") < refreshFlow.indexOf("onWalletUpdated?."));
+  assert.match(featureSource, /refreshActiveWallet\(\(\) => !cancelled\)/);
+
+  const createEnd = featureSource.indexOf("const switchWallet = async id =>", createStart);
+  const createFlow = featureSource.slice(createStart, createEnd);
+  assert.match(createFlow, /const operationGeneration = \+\+walletSwitchGeneration\.current/);
+  assert.match(createFlow, /const reloadResult = await loadWallets\(\)/);
+  assert.match(createFlow, /if \(!reloadResult\?\.loaded\)/);
+  assert.match(createFlow, /refreshActiveWallet\(isCurrentOperation\)/);
+  assert.match(createFlow, /Wallet was created on the server, but the wallet list could not be reloaded/);
+});
+
+test("WalletVault import stays local until an explicit attach action sends only public addresses and signatures", () => {
+  const importStart = walletVaultSource.indexOf("async function importWalletBackupContent");
+  const importEnd = walletVaultSource.indexOf("async function handleLocalBackupFile", importStart);
+  const importFlow = walletVaultSource.slice(importStart, importEnd);
+  assert.ok(importStart >= 0 && importEnd > importStart);
+  assert.match(importFlow, /persistVault\(\[\.\.\.importedEntries, \.\.\.entries\]\)/);
+  assert.match(importFlow, /Nothing was sent to the World Wallet AI backend/);
+  assert.doesNotMatch(importFlow, /fetch\(/);
+
+  const attachStart = walletVaultSource.indexOf("async function attachSelectedWalletToAccount");
+  const verifyStart = walletVaultSource.indexOf("async function verifySelectedWalletAddresses", attachStart);
+  const attachFlow = walletVaultSource.slice(attachStart, verifyStart);
+  assert.match(attachFlow, /Unlock this imported wallet with its vault password/);
+  assert.match(attachFlow, /window\.confirm\(/);
+  assert.match(attachFlow, /JSON\.stringify\(\{ network: addressNetwork, address: addressValue, label:/);
+  assert.match(attachFlow, /JSON\.stringify\(\{ challenge_id: challenge\.challenge_id, signature:/);
+  assert.doesNotMatch(attachFlow, /JSON\.stringify\(\{[^}]*mnemonic/);
+  assert.doesNotMatch(attachFlow, /JSON\.stringify\(\{[^}]*privateKey/);
+});
