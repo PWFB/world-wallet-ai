@@ -2513,6 +2513,8 @@ def sync_evm_token_transactions(user, url: str, network: str, contract: str, sym
             require_sepolia_rpc(url)
         elif network == "bnb":
             decimals = verified_erc20_decimals(url, contract, network)
+        elif network == "polygon":
+            require_polygon_rpc(url)
         latest = evm_block_number(url)
         if latest is None:
             return [], "latest block unavailable"
@@ -7283,7 +7285,7 @@ def sync_transactions(user: dict = Depends(current_user)):
         network = normalize_wallet_network(item.get("network") or "")
         address = str(item.get("address") or "").strip()
         valid = (
-            valid_evm_address(address) if network in {"ethereum", "bnb", "sepolia"}
+            valid_evm_address(address) if network in {"ethereum", "bnb", "polygon", "sepolia"}
             else valid_bitcoin_address(address) if network == "bitcoin"
             else valid_solana_address(address) if network in {"solana_mainnet", "solana_devnet"}
             else False
@@ -7363,6 +7365,7 @@ def sync_transactions(user: dict = Depends(current_user)):
         for network, rpc_url in (
             ("ethereum", ETH_RPC_URL),
             ("bnb", BSC_RPC_URL),
+            ("polygon", POLYGON_RPC_URL),
             ("sepolia", SEPOLIA_RPC_URL),
         )
     )
