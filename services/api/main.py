@@ -7616,14 +7616,14 @@ def list_wallet_addresses(wallet_id: str,user: dict = Depends(current_user)):
 def add_wallet_address(wallet_id: str,request: WalletAddressRequest,user: dict = Depends(current_user)):
     network=normalize_wallet_network(request.network)
     address=request.address.strip()
-    if network in {"ethereum","bnb","sepolia"} and not valid_evm_address(address): raise HTTPException(status_code=400,detail="Invalid EVM address")
+    if network in {"ethereum","bnb","polygon","sepolia"} and not valid_evm_address(address): raise HTTPException(status_code=400,detail="Invalid EVM address")
     if network=="bitcoin" and not valid_bitcoin_address(address): raise HTTPException(status_code=400,detail="Invalid Bitcoin address")
     if network in {"solana_mainnet","solana_devnet"} and not valid_solana_address(address): raise HTTPException(status_code=400,detail="Invalid Solana public address")
-    if network not in {"ethereum","bnb","sepolia","bitcoin","solana_mainnet","solana_devnet"}: raise HTTPException(status_code=400,detail="Unsupported wallet network")
+    if network not in {"ethereum","bnb","polygon","sepolia","bitcoin","solana_mainnet","solana_devnet"}: raise HTTPException(status_code=400,detail="Unsupported wallet network")
     with db() as conn:
         owner=conn.execute("SELECT id FROM wallets WHERE id=%s AND owner_id=%s",(wallet_id,user["id"])).fetchone()
         if not owner: raise HTTPException(status_code=404,detail="Wallet not found")
-        comparison = "lower(address)=lower(%s)" if network in {"ethereum","bnb","sepolia"} else "address=%s"
+        comparison = "lower(address)=lower(%s)" if network in {"ethereum","bnb","polygon","sepolia"} else "address=%s"
         existing=conn.execute(f"SELECT ownership_verified FROM wallet_addresses WHERE wallet_id=%s AND network=%s AND {comparison} FOR UPDATE",(wallet_id,network,address)).fetchone()
         if existing:
             conn.execute(f"UPDATE wallet_addresses SET label=%s WHERE wallet_id=%s AND network=%s AND {comparison}",(request.label.strip(),wallet_id,network,address))
@@ -7898,9 +7898,9 @@ def read_wallet_address_balance(wallet_id: str, network: str, address: str, user
     """Read the balance for one attached public address without mutating portfolio assets."""
     network = normalize_wallet_network(network)
     address = address.strip()
-    if network not in {"ethereum", "sepolia", "bnb", "bitcoin", "solana_mainnet", "solana_devnet"}:
+    if network not in {"ethereum", "sepolia", "bnb", "polygon", "bitcoin", "solana_mainnet", "solana_devnet"}:
         raise HTTPException(status_code=400, detail="Unsupported wallet network")
-    if network in {"ethereum", "sepolia", "bnb"} and not valid_evm_address(address):
+    if network in {"ethereum", "sepolia", "bnb", "polygon"} and not valid_evm_address(address):
         raise HTTPException(status_code=400, detail="Invalid EVM address")
     if network == "bitcoin" and not valid_bitcoin_address(address):
         raise HTTPException(status_code=400, detail="Invalid Bitcoin address")
@@ -7910,7 +7910,7 @@ def read_wallet_address_balance(wallet_id: str, network: str, address: str, user
         owner = conn.execute("SELECT id FROM wallets WHERE id=%s AND owner_id=%s", (wallet_id, user["id"])).fetchone()
         if not owner:
             raise HTTPException(status_code=404, detail="Wallet not found")
-        comparison = "lower(address)=lower(%s)" if network in {"ethereum", "sepolia", "bnb"} else "address=%s"
+        comparison = "lower(address)=lower(%s)" if network in {"ethereum", "sepolia", "bnb", "polygon"} else "address=%s"
         attached = conn.execute(
             f"SELECT ownership_verified FROM wallet_addresses WHERE wallet_id=%s AND network=%s AND {comparison}",
             (wallet_id, network, address),
@@ -7932,6 +7932,11 @@ def read_wallet_address_balance(wallet_id: str, network: str, address: str, user
             rpc_url, asset = BSC_RPC_URL, "BNB"
             if not rpc_url: raise HTTPException(status_code=503, detail="BNB Chain RPC is not configured")
             require_bnb_rpc(rpc_url)
+            balance = evm_balance(rpc_url, address)
+        elif network == "polygon":
+            rpc_url, asset = POLYGON_RPC_URL, "POL"
+            if not rpc_url: raise HTTPException(status_code=503, detail="Polygon PoS RPC is not configured")
+            require_polygon_rpc(rpc_url)
             balance = evm_balance(rpc_url, address)
         elif network in {"solana_mainnet", "solana_devnet"}:
             if network == "solana_mainnet":
