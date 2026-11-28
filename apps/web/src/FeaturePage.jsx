@@ -2010,14 +2010,18 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     if (!Number.isSafeInteger(satoshis) || satoshis <= 0) throw new Error("Bitcoin amount is outside the external wallet's safe signing range.");
     const txHash = await window.unisat.sendBitcoin(destination, satoshis);
     if (!txHash) throw new Error("External Bitcoin wallet did not return a transaction hash.");
-    const settleResponse = await fetch(apiBaseUrl + "/api/v1/transactions/settle", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
-      body: JSON.stringify({ transaction_id: transactionId, tx_hash: txHash }),
-    });
-    const settleData = await settleResponse.json();
-    if (!settleResponse.ok) throw new Error(settleData.detail || "Bitcoin broadcast verification failed.");
-    return settleData;
+    try {
+      const settleResponse = await fetch(apiBaseUrl + "/api/v1/transactions/settle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+        body: JSON.stringify({ transaction_id: transactionId, tx_hash: txHash }),
+      });
+      const settleData = await settleResponse.json();
+      if (!settleResponse.ok) throw new Error(settleData.detail || "Bitcoin broadcast verification failed.");
+      return settleData;
+    } catch (error) {
+      throw Object.assign(new Error(error?.message || "Bitcoin broadcast returned a hash, but settlement verification could not be completed."), { broadcastTxHash: txHash });
+    }
   }
 
   async function broadcastExternalEvm({ transactionId, endpoint, asset, amount, network, destination, sourceAddress }) {
@@ -2111,14 +2115,18 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     const txHash = await provider.request({ method: "eth_sendTransaction", params: [tx] });
     if (!txHash) throw new Error("External wallet did not return a transaction hash.");
 
-    const settleResponse = await fetch(apiBaseUrl + "/api/v1/transactions/settle", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
-      body: JSON.stringify({ transaction_id: transactionId, tx_hash: txHash }),
-    });
-    const settleData = await settleResponse.json();
-    if (!settleResponse.ok) throw new Error(settleData.detail || "Broadcast was sent but verification failed.");
-    return settleData;
+    try {
+      const settleResponse = await fetch(apiBaseUrl + "/api/v1/transactions/settle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+        body: JSON.stringify({ transaction_id: transactionId, tx_hash: txHash }),
+      });
+      const settleData = await settleResponse.json();
+      if (!settleResponse.ok) throw new Error(settleData.detail || "Broadcast was sent but verification failed.");
+      return settleData;
+    } catch (error) {
+      throw Object.assign(new Error(error?.message || "Broadcast returned a hash, but settlement verification could not be completed."), { broadcastTxHash: txHash });
+    }
   }
 
   function isUserRejectedError(error) {
@@ -2211,6 +2219,17 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
         setMessage(cancelled
           ? "External wallet signing was cancelled. The pending reservation was released; no blockchain transaction was broadcast."
           : "External wallet signing was cancelled. The request could not be auto-cancelled; verify the pending request before retrying.");
+      } else if (e?.broadcastTxHash) {
+        setMessage("The external wallet returned transaction hash " + e.broadcastTxHash + ", so the broadcast may have succeeded. Blockchain verification is not complete; the reservation remains pending and was not cancelled. Do not send again until this hash is checked. " + (e.message || ""));
+        if (onTransactionsUpdated) {
+          try {
+            const response = await fetch(apiBaseUrl + "/api/v1/transactions", { headers: { Authorization: "Bearer " + accessToken } });
+            if (response.ok) {
+              const data = await response.json();
+              onTransactionsUpdated(data.transactions || []);
+            }
+          } catch {}
+        }
       } else {
         setMessage(e.message || "Transaction request failed.");
       }
