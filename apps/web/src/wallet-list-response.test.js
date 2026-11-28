@@ -22,5 +22,5 @@ test("rejects duplicate IDs and active wallet IDs outside the returned list", ()
 });
 test("rejects conflicting active wallet markers", () => {
   assert.throws(() => validateWalletListResponse({ wallets: [{ id: "w1", active: true }, { id: "w2", active: true }] }), /conflicting active wallets/);
-  assert.throws(() => validateWalletListResponse({ wallets: [{ id: "w1", active: true }], active_wallet_id: "w2" }), /conflicting active wallet selections/);
+  assert.throws(() => validateWalletListResponse({ wallets: [{ id: "w1", active: true }, { id: "w2", active: false }], active_wallet_id: "w2" }), /conflicting active wallet selections/);
 });
