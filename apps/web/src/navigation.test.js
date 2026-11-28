@@ -494,6 +494,9 @@ test("switching Wallets invalidates prior balance data and reloads the server-se
   assert.match(switchSource, /Always read the server's canonical active_wallet_id/);
   assert.match(switchSource, /await loadWallets\(\)/);
   assert.match(switchSource, /Wallet switched\. The selected wallet is active\./);
+  assert.match(switchSource, /const recoveryResult = await loadWallets\(\)/);
+  assert.match(switchSource, /recoveryResult\.activeWalletId/);
+  assert.match(switchSource, /The requested wallet is active on the server, although the switch response was interrupted/);
 });
 
 
