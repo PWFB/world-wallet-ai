@@ -1377,3 +1377,24 @@ class WalletValuationSummaryTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 400)
         self.assertEqual(connection.updates, [])
         self.assertEqual(connection.commits, 0)
+
+
+    def test_polygon_native_transaction_sync_stops_before_block_reads_on_wrong_chain(self):
+        wallet = "0x" + "1" * 40
+        calls = []
+
+        def fake_rpc(_url, method, _params):
+            calls.append(method)
+            if method == "eth_chainId":
+                return hex(1)
+            raise AssertionError("Polygon blocks must not be queried on the wrong chain")
+
+        with patch.object(main, "wallet_owns_network_address", return_value=True), \\
+             patch.object(main, "rpc_call", side_effect=fake_rpc):
+            imported, warning = main.sync_evm_native_transactions(
+                {"wallet_id": "wallet_test"}, "https://polygon.example", "polygon", wallet_address=wallet
+            )
+
+        self.assertEqual(imported, [])
+        self.assertIn("transaction service unavailable", warning)
+        self.assertEqual(calls, ["eth_chainId"])
