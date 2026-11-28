@@ -2001,7 +2001,8 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/transactions/sync", {
         method: "POST",
-        headers: { Authorization: "Bearer " + accessToken },
+        headers: await walletAuthHeaders(accessToken),
+        cache: "no-store",
       });
       const data = await response.json().catch(() => ({}));
       if (requestedWalletId !== activeWalletContextRef.current) return;
@@ -2038,7 +2039,9 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
         setSyncMessage(error?.message || "Verified incoming transaction sync failed. Deposit status remains unchanged.");
       }
     } finally {
-      if (requestedWalletId === activeWalletContextRef.current) setSyncBusy(false);
+      // The sync state is shared by Deposit and Transactions. Always release it,
+      // even when this response belongs to the wallet that was just switched away.
+      setSyncBusy(false);
     }
   }
 
