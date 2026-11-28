@@ -56,7 +56,9 @@ async function fetchWalletAddressBalanceWithTimeout(url, options = {}) {
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), WALLET_ADDRESS_BALANCE_TIMEOUT_MS);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const data = await response.json();
+    return { response, data };
   } catch (error) {
     if (controller.signal.aborted) {
       throw new Error("Wallet address balance request timed out after 20 seconds. Balance remains unavailable; retry after checking network or RPC connectivity.");
@@ -810,10 +812,9 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     setAddressBalances(previous => ({ ...previous, [key]: { ...(previous[key] || {}), loading: true, error: "" } }));
     try {
       const query = new URLSearchParams({ network: item.network, address: item.address });
-      const response = await fetchWalletAddressBalanceWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(requestedWalletId) + "/addresses/balance?" + query.toString(), {
+      const { response, data } = await fetchWalletAddressBalanceWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(requestedWalletId) + "/addresses/balance?" + query.toString(), {
         headers: await walletAuthHeaders(accessToken),
       });
-      const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Unable to check this address balance.");
       const rawBalance = data?.balance;
       const parsedBalance = typeof rawBalance === "number" || (typeof rawBalance === "string" && rawBalance.trim() !== "")
