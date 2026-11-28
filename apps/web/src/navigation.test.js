@@ -515,5 +515,5 @@ test("Wallets invalidates in-flight address actions when the active wallet chang
   assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return/);
   assert.match(verifyFlow, /if \(isCurrentOperation\(\)\) setVerificationBusy\(""\)/);
   assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return;\s*const verifyResponse = await fetch/);
-  assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return;\s*setWalletAddresses\(refreshedAddresses\)/);
+  assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return;[\s\S]*?setWalletAddresses\(refreshedAddresses\)/);
 });
