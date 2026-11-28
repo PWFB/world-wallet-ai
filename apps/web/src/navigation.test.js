@@ -491,3 +491,29 @@ test("switching Wallets invalidates prior balance data and reloads the server-se
     "switch must refresh the canonical wallet and then reload its saved addresses");
   assert.match(switchSource, /Wallet switched\. Live balances now belong to the selected wallet/);
 });
+
+
+test("Wallets invalidates in-flight address actions when the active wallet changes", () => {
+  const switchStart = featureSource.indexOf("const switchWallet = async id =>");
+  const switchEnd = featureSource.indexOf("const addAddress = async () =>", switchStart);
+  const switchFlow = featureSource.slice(switchStart, switchEnd);
+  assert.match(switchFlow, /walletLoadGeneration\.current \+= 1/);
+  assert.match(switchFlow, /balanceRequestGeneration\.current \+= 1/);
+  assert.match(switchFlow, /setVerificationBusy\(""\)/);
+
+  const addStart = featureSource.indexOf("const addAddress = async () =>");
+  const verifyStart = featureSource.indexOf("const verifyAddressOwnership = async item =>", addStart);
+  const addFlow = featureSource.slice(addStart, verifyStart);
+  assert.match(addFlow, /const operationGeneration = walletLoadGeneration\.current/);
+  assert.match(addFlow, /const isCurrentOperation = \(\) => operationGeneration === walletLoadGeneration\.current/);
+  assert.match(addFlow, /if \(!isCurrentOperation\(\)\) return/);
+  assert.match(addFlow, /if \(isCurrentOperation\(\)\) setBusy\(false\)/);
+
+  const balanceStart = featureSource.indexOf("const checkAddressBalance = async item =>", verifyStart);
+  const verifyFlow = featureSource.slice(verifyStart, balanceStart);
+  assert.match(verifyFlow, /const operationGeneration = walletLoadGeneration\.current/);
+  assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return/);
+  assert.match(verifyFlow, /if \(isCurrentOperation\(\)\) setVerificationBusy\(""\)/);
+  assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return;\s*const verifyResponse = await fetch/);
+  assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return;\s*setWalletAddresses\(refreshedAddresses\)/);
+});
