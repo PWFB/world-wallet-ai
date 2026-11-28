@@ -81,7 +81,7 @@ async function walletAuthHeaders(accessToken, extra = {}) {
 function transactionExplorerUrl(transaction) {
   const hash = String(transaction?.tx_hash || transaction?.transaction_hash || "").trim();
   if (!hash) return "";
-  const network = String(transaction?.network || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  const network = String(transaction?.network || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   const evmHash = /^0x[a-f0-9]{64}$/i.test(hash);
   const hexHash = /^[a-f0-9]{64}$/i.test(hash);
   const solanaSignature = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(hash);
