@@ -1,3 +1,4 @@
+import { validateTransferDestination } from "./wallet-transfer-validation.js";
 import { lazy, useEffect, useRef, useState } from "react";
 import { getNeonAccessToken } from "./auth-client.js";
 import { isUsableNeonAccessToken } from "./neon-token.js";
@@ -3120,9 +3121,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     const availableForAsset = selectedAssetAvailable;
     const selectedPrice = Number(selectedWalletAsset?.price_usd ?? (Number(selectedWalletAsset?.balance) > 0 ? Number(selectedWalletAsset?.value_usd || 0) / Number(selectedWalletAsset.balance) : 0));
     const amountUsd = selectedPrice > 0 && Number(amount) > 0 ? Number(amount) * selectedPrice : null;
-    const destinationLooksValid = network === "bitcoin"
-      ? /^(bc1|[13])[a-zA-HJ-NP-Z0-9]{20,}$/i.test(destination.trim())
-      : /^0x[a-fA-F0-9]{40}$/.test(destination.trim());
+    const destinationLooksValid = validateTransferDestination(network, destination);
     return <section className="content feature-content wallet-action-page">
       <div className="page-heading">
         <div><p className="eyebrow">WALLET / TRANSFER</p><h1>{active === "Withdraw" ? "Withdraw assets" : "Send assets"}</h1><p className="muted">{send ? "Review the asset, network and recipient before your connected wallet signs." : "Prepare a withdrawal request and review its destination details."}</p></div>
