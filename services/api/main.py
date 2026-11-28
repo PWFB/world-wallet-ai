@@ -4019,7 +4019,7 @@ def wallet_balance_verification_snapshot(user: dict):
         }
         for row in ledger_rows
     }
-    networks = ("ethereum", "bnb", "bitcoin", "solana_mainnet")
+    networks = ("ethereum", "bnb", "polygon", "bitcoin", "solana_mainnet")
     addresses_by_network = {network: [] for network in networks}
     for row in address_rows:
         network = str(row[0] or "").strip().lower()
@@ -4028,7 +4028,7 @@ def wallet_balance_verification_snapshot(user: dict):
             continue
         if not bool(row[2]):
             continue
-        if network in {"ethereum", "bnb"}:
+        if network in {"ethereum", "bnb", "polygon"}:
             if not valid_evm_address(address):
                 continue
         elif network == "bitcoin":
@@ -4060,6 +4060,15 @@ def wallet_balance_verification_snapshot(user: dict):
             "identity_check": require_bnb_rpc,
             "native_symbol": "BNB",
             "native_name": "BNB",
+            "native_reader": evm_balance,
+            "decimals": 18,
+        },
+        "polygon": {
+            "label": "Polygon PoS Mainnet",
+            "rpc": POLYGON_RPC_URL,
+            "identity_check": require_polygon_rpc,
+            "native_symbol": "POL",
+            "native_name": "Polygon",
             "native_reader": evm_balance,
             "decimals": 18,
         },
@@ -4121,7 +4130,7 @@ def wallet_balance_verification_snapshot(user: dict):
                     if not isinstance(lamports, int) or lamports < 0:
                         raise ValueError("Solana Mainnet returned an invalid native balance")
                     address_balance = Decimal(lamports) / (Decimal(10) ** 9)
-                elif network in {"ethereum", "bnb"}:
+                elif network in {"ethereum", "bnb", "polygon"}:
                     raw_balance = rpc_call(config["rpc"], "eth_getBalance", [address, "latest"])
                     if not isinstance(raw_balance, str) or not re.fullmatch(r"0x[0-9a-fA-F]+", raw_balance):
                         raise ValueError("EVM RPC returned an invalid native balance")
@@ -4337,14 +4346,14 @@ def wallet_balance_verification_snapshot(user: dict):
     # Their cached ledger values remain visible as ledger-only and are never
     # presented as current or spendable Mainnet balances.
     network_for_asset = {
-        "ETH": "ethereum", "BNB": "bnb", "BTC": "bitcoin", "SOL": "solana_mainnet",
+        "ETH": "ethereum", "BNB": "bnb", "POL": "polygon", "BTC": "bitcoin", "SOL": "solana_mainnet",
         "USDT": "ethereum", "USDT-BNB": "bnb",
         "BALMZ": "ethereum", "BALMZ-BNB": "bnb", "BALMZ-SOL": "solana_mainnet",
         "USDC": "ethereum", "USDC-BNB": "bnb",
     }
     network_label_for_asset = {
         "ethereum": "Ethereum Mainnet", "bnb": "BNB Chain Mainnet",
-        "bitcoin": "Bitcoin Mainnet", "solana_mainnet": "Solana Mainnet",
+        "bitcoin": "Bitcoin Mainnet", "polygon": "Polygon PoS Mainnet", "solana_mainnet": "Solana Mainnet",
     }
     catalog = {
         "USDC": ("USD Coin", "ethereum"),
@@ -4412,7 +4421,7 @@ def wallet_balance_verification_snapshot(user: dict):
                 if str(row[0] or "").strip().lower() == network
                 and str(row[1] or "").strip()
                 and (
-                    valid_evm_address(str(row[1]).strip()) if network in {"ethereum", "bnb"}
+                    valid_evm_address(str(row[1]).strip()) if network in {"ethereum", "bnb", "polygon"}
                     else valid_bitcoin_address(str(row[1]).strip()) if network == "bitcoin"
                     else valid_solana_address(str(row[1]).strip())
                 )
