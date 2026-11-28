@@ -144,11 +144,11 @@ const RECEIVE_ASSET_OPTIONS = [
 
 const networksForAsset = symbol => ({
   BTC: [{ value: "bitcoin", label: "Bitcoin" }],
-  ETH: [{ value: "ethereum", label: "Ethereum Mainnet" }, { value: "polygon", label: "Polygon PoS Mainnet" }],
+  ETH: [{ value: "ethereum", label: "Ethereum Mainnet" }],
   BNB: [{ value: "bnb", label: "BNB Chain" }],
   SOL: [{ value: "solana_mainnet", label: "Solana Mainnet" }],
-  USDT: [{ value: "ethereum", label: "Ethereum Mainnet" }, { value: "bnb", label: "BNB Chain" }, { value: "polygon", label: "Polygon PoS Mainnet" }],
-  USDC: [{ value: "ethereum", label: "Ethereum Mainnet" }, { value: "bnb", label: "BNB Chain" }, { value: "polygon", label: "Polygon PoS Mainnet" }],
+  USDT: [{ value: "ethereum", label: "Ethereum Mainnet" }, { value: "bnb", label: "BNB Chain" }],
+  USDC: [{ value: "ethereum", label: "Ethereum Mainnet" }, { value: "bnb", label: "BNB Chain" }],
   "USDT-BNB": [{ value: "bnb", label: "BNB Chain" }],
   BALMZ: [{ value: "ethereum", label: "Ethereum Mainnet" }],
   "BALMZ-SEP": [{ value: "sepolia", label: "Ethereum Sepolia (testnet)" }],
@@ -941,7 +941,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       const networkName = networkByChain[chainId];
       if (!networkName) throw new Error("Unsupported Binance Wallet network. Switch to Ethereum Mainnet, BNB Chain Mainnet, Polygon PoS Mainnet, or Ethereum Sepolia.");
       const saved = getSavedExternalConnections();
-      const record = { provider: "binance", providerId: "binance", namespace: "eip155", chainId, network: networkName, address: selectedAddress, label: "Binance Wallet · " + ({ ethereum: "Ethereum Mainnet", bnb: "BNB Chain Mainnet", sepolia: "Ethereum Sepolia" }[networkName]), connectedAt: new Date().toISOString(), walletId };
+      const record = { provider: "binance", providerId: "binance", namespace: "eip155", chainId, network: networkName, address: selectedAddress, label: "Binance Wallet · " + ({ ethereum: "Ethereum Mainnet", bnb: "BNB Chain Mainnet", polygon: "Polygon PoS Mainnet", sepolia: "Ethereum Sepolia" }[networkName]), connectedAt: new Date().toISOString(), walletId };
       const next = [...saved.filter(item => !(String(item.walletId || "") === String(walletId) && String(item.providerId || item.provider || "").toLowerCase() === "binance" && Number(item.chainId) === chainId && String(item.address || "").toLowerCase() === selectedAddress.toLowerCase())), record];
       localStorage.setItem("world_wallet_external_connections_v2", JSON.stringify(next));
       window.dispatchEvent(new CustomEvent("world-wallet-external-connection-updated", { detail: record }));
