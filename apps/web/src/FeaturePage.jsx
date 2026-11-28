@@ -3542,7 +3542,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
           setSyncMessage(error.message || "Live transaction sync failed.");
         }
       } finally {
-        if (requestedWalletId === activeWalletContextRef.current) setSyncBusy(false);
+        if (actionGeneration === transactionActionGenerationRef.current) setSyncBusy(false);
       }
     }
 
