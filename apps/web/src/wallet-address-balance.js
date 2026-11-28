@@ -16,7 +16,7 @@ export function validateWalletAddressBalanceResponse(data, expected) {
     ? String(data.address || "").trim().toLowerCase() === address.toLowerCase()
     : String(data.address || "").trim() === address;
 
-  if (!walletId || data.wallet_id !== walletId || data.network !== network || !sameAddress) {
+  if (!walletId || !network || !address || data.wallet_id !== walletId || data.network !== network || !sameAddress) {
     throw new Error("The balance response did not match the selected wallet, network, and address. Balance remains unavailable.");
   }
 
@@ -37,7 +37,8 @@ export function validateWalletAddressBalanceResponse(data, expected) {
     throw new Error("The address ownership status changed. Refresh the saved wallet addresses before using this balance.");
   }
 
-  if (data.spend_eligible && (!data.ownership_verified || network === "polygon")) {
+  const expectedSpendEligible = data.ownership_verified && network !== "polygon";
+  if (data.spend_eligible !== expectedSpendEligible) {
     throw new Error("The balance provider returned inconsistent spend-eligibility metadata. Balance remains unavailable.");
   }
 
