@@ -427,6 +427,15 @@ test("WalletVault follows the active server wallet instead of retaining a local-
   assert.match(walletVaultSource, /This imported wallet is local-only until attached/);
 });
 
+test("Send rejects assets and networks without a live signer path before creating a transfer request", () => {
+  const submitStart = featureSource.indexOf("async function submit(endpoint)");
+  const submitEnd = featureSource.indexOf('if (active === "Return to OKX")', submitStart);
+  const submitSource = featureSource.slice(submitStart, submitEnd);
+  assert.match(submitSource, /endpoint\.includes\("\/transfers"\) && !isLiveEvm && !isLiveBitcoin/);
+  assert.match(submitSource, /No transfer request was created and no funds were moved/);
+  assert.ok(submitSource.indexOf("!isLiveEvm && !isLiveBitcoin") < submitSource.indexOf('fetch(apiBaseUrl + endpoint'));
+});
+
 test("Wallets address balance refresh is bounded and leaves timed-out data unavailable", () => {
   assert.ok(featureSource.includes("WALLET_ADDRESS_BALANCE_TIMEOUT_MS = 20000"));
   assert.ok(featureSource.includes("async function fetchWalletAddressBalanceWithTimeout"));
