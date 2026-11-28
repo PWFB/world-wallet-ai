@@ -534,7 +534,7 @@ test("Wallet switch reloads the server-selected wallet even when live refresh fa
   const canonicalReload = source.indexOf("await loadWallets()", refreshCatch);
   assert.ok(refreshStart >= 0 && refreshCatch > refreshStart, "refresh must have an isolated failure handler");
   assert.ok(canonicalReload > refreshCatch, "canonical wallet reload must follow the refresh failure handler");
-  assert.match(source, /const walletSwitchGeneration = useRef\(0\)/);
+  assert.match(featureSource, /const walletSwitchGeneration = useRef\(0\)/);
   assert.match(source, /const switchGeneration = \+\+walletSwitchGeneration\.current/);
   assert.match(source, /if \(!isCurrentSwitch\(\)\) return/);
   assert.match(source, /if \(isCurrentSwitch\(\)\) setBusy\(false\)/);
@@ -544,7 +544,7 @@ test("Wallet switch reloads the server-selected wallet even when live refresh fa
 test("Wallet reload exposes list and address-load outcomes without converting failures into success", () => {
   const addressStart = featureSource.indexOf("const loadAddresses = async");
   const walletStart = featureSource.indexOf("const loadWallets = async", addressStart);
-  const effectStart = featureSource.indexOf("useEffect(() => {\\n    loadWallets();", walletStart);
+  const effectStart = featureSource.indexOf("useEffect(() => {", walletStart);
   const addressLoader = featureSource.slice(addressStart, walletStart);
   const walletLoader = featureSource.slice(walletStart, effectStart);
   assert.match(addressLoader, /return response\.ok/);
