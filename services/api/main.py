@@ -4918,25 +4918,27 @@ def _chain_heights():
 
 def _network_sync_status(user, warnings, updates, transaction_sync_at=None):
     now = datetime.now(timezone.utc).isoformat()
-    warning_text = {network: next((w for w in warnings if network in w.lower()), None) for network in ("bitcoin", "ethereum", "bnb", "sepolia")}
+    warning_text = {network: next((w for w in warnings if network in w.lower()), None) for network in ("bitcoin", "ethereum", "bnb", "polygon", "sepolia")}
     updated_networks = {str(item.get("network")) for item in updates}
     chain_heights = _chain_heights()
     address_configured = {
         "bitcoin": bool(wallet_network_address(user, "bitcoin")),
         "ethereum": bool(wallet_network_address(user, "ethereum")),
         "bnb": bool(wallet_network_address(user, "bnb")),
+        "polygon": bool(wallet_network_address(user, "polygon")),
         "sepolia": bool(wallet_network_address(user, "sepolia")),
     }
     rpc_configured = {
         "bitcoin": True,  # Bitcoin balances use the configured public Blockstream API.
         "ethereum": bool(ETH_RPC_URL),
         "bnb": bool(BSC_RPC_URL),
+        "polygon": bool(POLYGON_RPC_URL),
         "sepolia": bool(SEPOLIA_RPC_URL),
     }
     configured = {network: address_configured[network] and rpc_configured[network]
-                  for network in ("bitcoin", "ethereum", "bnb", "sepolia")}
+                  for network in ("bitcoin", "ethereum", "bnb", "polygon", "sepolia")}
     result = {}
-    for network in ("bitcoin", "ethereum", "bnb", "sepolia"):
+    for network in ("bitcoin", "ethereum", "bnb", "polygon", "sepolia"):
         warning = warning_text[network]
         sepolia_healthy = network == "sepolia" and configured[network] and chain_heights.get(network) is not None
         result[network] = {
@@ -4951,6 +4953,8 @@ def _network_sync_status(user, warnings, updates, transaction_sync_at=None):
                 if network == "ethereum" and rpc_configured[network] and not address_configured[network]
                 else "Ethereum RPC is not configured on the backend."
                 if network == "ethereum" and not rpc_configured[network]
+                else "Polygon PoS RPC is not configured on the backend."
+                if network == "polygon" and not rpc_configured[network]
                 else None
             ),
             "last_balance_sync_at": now if network in updated_networks else None,
@@ -5009,6 +5013,7 @@ def _sync_wallet_impl(user: dict, *, include_transactions: bool = True):
     eth_address = wallet_network_address(user, "ethereum")
     bnb_address = wallet_network_address(user, "bnb")
     btc_address = wallet_network_address(user, "bitcoin")
+    polygon_address = wallet_network_address(user, "polygon")
     sepolia_address = wallet_network_address(user, "sepolia")
     solana_mainnet_address = wallet_network_address(user, "solana_mainnet")
     solana_address = wallet_network_address(user, "solana_devnet")
@@ -5037,7 +5042,7 @@ def _sync_wallet_impl(user: dict, *, include_transactions: bool = True):
                 continue
             if not bool(row[2]):
                 continue
-            if network in {"ethereum", "bnb", "sepolia"} and not valid_evm_address(address):
+            if network in {"ethereum", "bnb", "polygon", "sepolia"} and not valid_evm_address(address):
                 continue
             elif network == "bitcoin" and not valid_bitcoin_address(address):
                 continue
@@ -5053,6 +5058,7 @@ def _sync_wallet_impl(user: dict, *, include_transactions: bool = True):
 
     eth_addresses = eligible_addresses("ethereum", eth_address)
     bnb_addresses = eligible_addresses("bnb", bnb_address)
+    polygon_addresses = eligible_addresses("polygon", polygon_address)
     btc_addresses = eligible_addresses("bitcoin", btc_address)
     sepolia_addresses = eligible_addresses("sepolia", sepolia_address)
     solana_mainnet_addresses = eligible_addresses("solana_mainnet", solana_mainnet_address)
@@ -5063,12 +5069,13 @@ def _sync_wallet_impl(user: dict, *, include_transactions: bool = True):
     # when a wallet has multiple addresses on the same chain.
     eth_address = eth_addresses[0] if eth_addresses else None
     bnb_address = bnb_addresses[0] if bnb_addresses else None
+    polygon_address = polygon_addresses[0] if polygon_addresses else None
     btc_address = btc_addresses[0] if btc_addresses else None
     sepolia_address = sepolia_addresses[0] if sepolia_addresses else None
     solana_mainnet_address = solana_mainnet_addresses[0] if solana_mainnet_addresses else None
     solana_address = solana_addresses[0] if solana_addresses else None
 
-    if not any((eth_addresses, bnb_addresses, btc_addresses, sepolia_addresses, solana_mainnet_addresses, solana_addresses)):
+    if not any((eth_addresses, bnb_addresses, polygon_addresses, btc_addresses, sepolia_addresses, solana_mainnet_addresses, solana_addresses)):
         raise HTTPException(status_code=503, detail="No wallet address is configured")
 
     updates = []
@@ -5173,6 +5180,24 @@ def _sync_wallet_impl(user: dict, *, include_transactions: bool = True):
             logger.warning("BNB Chain balance synchronization failed: error_type=%s", type(exc).__name__)
             warnings.append("BNB Chain balance service unavailable")
 
+    if POLYGON_RPC_URL and polygon_addresses:
+        try:
+            require_polygon_rpc(POLYGON_RPC_URL)
+            polygon_total = Decimal("0")
+            for address in polygon_addresses:
+                balance = evm_balance(POLYGON_RPC_URL, address)
+                if balance is None or not math.isfinite(float(balance)) or float(balance) < 0:
+                    raise ValueError("Polygon PoS RPC returned an invalid native balance")
+                polygon_total += Decimal(str(balance))
+            pol = float(polygon_total)
+            asset_balance_updates.append((pol, "POL"))
+            updates.append({"network": "polygon", "asset": "POL", "balance": pol})
+        except Exception as exc:
+            logger.warning("Polygon PoS balance synchronization failed: error_type=%s", type(exc).__name__)
+            warnings.append("Polygon PoS Mainnet balance service unavailable")
+    elif polygon_addresses:
+        warnings.append("Polygon PoS Mainnet RPC is not configured; POL balance sync skipped")
+
     # Token balances are read separately on each network and summed across all
     # eligible attached addresses. A partial read never overwrites the ledger.
     for symbol, name, network, contract, decimals, status in token_rows:
@@ -5223,7 +5248,7 @@ def _sync_wallet_impl(user: dict, *, include_transactions: bool = True):
                     (user["wallet_id"], symbol, name, balance),
                 )
             for balance, symbol in asset_balance_updates:
-                native_names = {"ETH": "Ethereum", "BNB": "BNB", "BTC": "Bitcoin"}
+                native_names = {"ETH": "Ethereum", "BNB": "BNB", "POL": "Polygon", "BTC": "Bitcoin"}
                 conn.execute(
                     "INSERT INTO assets(wallet_id,symbol,name,balance,price_usd) VALUES(%s,%s,%s,%s,0) "
                     "ON CONFLICT(wallet_id,symbol) DO UPDATE SET balance=EXCLUDED.balance,name=EXCLUDED.name",
@@ -5244,6 +5269,7 @@ def _sync_wallet_impl(user: dict, *, include_transactions: bool = True):
         native_sources = (
             (ETH_RPC_URL, "ethereum", eth_addresses),
             (BSC_RPC_URL, "bnb", bnb_addresses),
+            (POLYGON_RPC_URL, "polygon", polygon_addresses),
             (SEPOLIA_RPC_URL, "sepolia", sepolia_addresses),
         )
         for rpc_url, network, network_addresses in native_sources:
@@ -5303,7 +5329,7 @@ def _sync_wallet_impl(user: dict, *, include_transactions: bool = True):
         pass
     # A configured address is not proof that history synced successfully. Only publish a
     # success timestamp when every configured transaction source completed without warnings.
-    last_transaction_sync_at = datetime.now(timezone.utc).isoformat() if include_transactions and any((btc_addresses, eth_addresses, bnb_addresses, sepolia_addresses)) and not warnings else None
+    last_transaction_sync_at = datetime.now(timezone.utc).isoformat() if include_transactions and any((btc_addresses, eth_addresses, bnb_addresses, polygon_addresses, sepolia_addresses)) and not warnings else None
     network_status = _network_sync_status(user, warnings, updates, last_transaction_sync_at)
     last_balance_sync_at = datetime.now(timezone.utc).isoformat() if updates else None
     return {
