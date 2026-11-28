@@ -1398,3 +1398,54 @@ class WalletValuationSummaryTests(unittest.TestCase):
         self.assertEqual(imported, [])
         self.assertIn("transaction service unavailable", warning)
         self.assertEqual(calls, ["eth_chainId"])
+
+class PolygonTransactionSyncCoverageTests(unittest.TestCase):
+    def test_polygon_token_transaction_sync_stops_before_log_reads_on_wrong_chain(self):
+        wallet = "0x" + "1" * 40
+        contract = "0x" + "2" * 40
+        calls = []
+
+        def fake_rpc(_url, method, _params):
+            calls.append(method)
+            if method == "eth_chainId":
+                return hex(1)
+            raise AssertionError("Polygon token logs must not be queried on the wrong chain")
+
+        with patch.object(main, "wallet_owns_network_address", return_value=True), \
+             patch.object(main, "rpc_call", side_effect=fake_rpc):
+            imported, warning = main.sync_evm_token_transactions(
+                {"wallet_id": "wallet_test"}, "https://polygon.example", "polygon",
+                contract, "USDT-POL", wallet_address=wallet,
+            )
+
+        self.assertEqual(imported, [])
+        self.assertIn("polygon USDT-POL transaction service unavailable", warning)
+        self.assertEqual(calls, ["eth_chainId"])
+
+    def test_polygon_verified_address_is_included_in_transaction_sync(self):
+        wallet = "0x" + "1" * 40
+        user = {"id": "user_test", "wallet_id": "wallet_test"}
+        connection = Mock()
+        connection.execute.return_value.fetchall.return_value = []
+
+        with (
+            patch.object(main, "configured_addresses", return_value=[{
+                "network": "polygon", "address": wallet, "ownership_verified": True,
+            }]),
+            patch.object(main, "ETH_RPC_URL", ""),
+            patch.object(main, "BSC_RPC_URL", ""),
+            patch.object(main, "POLYGON_RPC_URL", "https://polygon.example"),
+            patch.object(main, "SEPOLIA_RPC_URL", ""),
+            patch.object(main, "require_polygon_rpc", return_value=137) as chain_check,
+            patch.object(main, "sync_evm_native_transactions", return_value=([], None)) as native_sync,
+            patch.object(main, "wallet_sync_token_rows", return_value=[]),
+            patch.object(main, "db", side_effect=lambda: nullcontext(connection)),
+            patch.object(main, "wallet_snapshot", return_value=([], [], {})),
+        ):
+            result = main.sync_transactions(user)
+
+        chain_check.assert_called_once_with("https://polygon.example")
+        native_sync.assert_called_once_with(user, "https://polygon.example", "polygon", wallet)
+        self.assertEqual(result["status"], "synced")
+        self.assertEqual(result["imported"], [])
+
