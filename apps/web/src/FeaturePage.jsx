@@ -3440,6 +3440,11 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
       return typeMatches && statusMatches && (!term || searchable.includes(term));
     });
     async function settleTransaction(transaction) {
+      const requestedWalletId = activeWalletContextRef.current;
+      if (!accessToken || !requestedWalletId || !transaction?.id) {
+        setSyncMessage("Sign in and select the owning wallet before verifying settlement.");
+        return;
+      }
       const txHash = window.prompt("Enter the real blockchain transaction hash for this request:");
       if (!txHash) return;
       setSyncBusy(true);
@@ -3447,58 +3452,94 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
       try {
         const response = await fetch(apiBaseUrl + "/api/v1/transactions/settle", {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+          headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
           body: JSON.stringify({ transaction_id: transaction.id, tx_hash: txHash.trim() }),
+          cache: "no-store",
         });
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+        if (requestedWalletId !== activeWalletContextRef.current) return;
         if (!response.ok) throw new Error(data.detail || "Settlement verification failed.");
+        if (typeof data.status !== "string" || !data.status.trim()) {
+          throw new Error("The settlement service returned no verified status. Wallet history remains unchanged.");
+        }
+
         const refreshed = await fetch(apiBaseUrl + "/api/v1/wallet/refresh", {
           method: "POST",
-          headers: { Authorization: "Bearer " + accessToken },
+          headers: await walletAuthHeaders(accessToken),
+          cache: "no-store",
         });
-        const refreshedData = await refreshed.json();
-        if (refreshed.ok) {
-          onTransactionsUpdated?.(refreshedData.transactions || []);
-          onWalletUpdated?.({ wallet: refreshedData.wallet, assets: refreshedData.assets || [], updates: refreshedData.updates || [] });
+        const refreshedData = await refreshed.json().catch(() => ({}));
+        if (requestedWalletId !== activeWalletContextRef.current) return;
+        if (refreshed.ok && Array.isArray(refreshedData.transactions) && Array.isArray(refreshedData.assets)) {
+          onTransactionsUpdated?.(refreshedData.transactions);
+          if (refreshedData.wallet) {
+            onWalletUpdated?.({ wallet: refreshedData.wallet, assets: refreshedData.assets, updates: refreshedData.updates || [] });
+          }
         }
-        setSyncMessage(data.status === "broadcast_pending"
+        const historyLoaded = await loadTransactionHistory({ offset: 0, append: false });
+        if (requestedWalletId !== activeWalletContextRef.current) return;
+        const settlementMessage = data.status === "broadcast_pending"
           ? "Broadcast recorded. Waiting for blockchain confirmation."
-          : "Blockchain settlement verified and wallet accounting reconciled.");
+          : data.status === "confirmed" || data.status === "settled"
+            ? "Blockchain settlement was verified by the service."
+            : "Settlement status updated to " + data.status + ". Review the saved transaction record before treating it as final.";
+        setSyncMessage(settlementMessage + (historyLoaded ? "" : " Saved history could not be reloaded; use Retry."));
       } catch (error) {
-        setSyncMessage(error.message || "Settlement verification failed.");
+        if (requestedWalletId === activeWalletContextRef.current) {
+          setSyncMessage(error.message || "Settlement verification failed.");
+        }
       } finally {
-        setSyncBusy(false);
+        if (requestedWalletId === activeWalletContextRef.current) setSyncBusy(false);
       }
     }
 
     async function syncTransactions() {
+      const requestedWalletId = activeWalletContextRef.current;
+      if (!accessToken || !requestedWalletId) {
+        setSyncMessage("Sign in and select an active wallet before syncing transactions.");
+        return;
+      }
       setSyncBusy(true);
       setSyncMessage("");
       try {
         const response = await fetch(apiBaseUrl + "/api/v1/transactions/sync", {
           method: "POST",
-          headers: { Authorization: "Bearer " + accessToken },
+          headers: await walletAuthHeaders(accessToken),
+          cache: "no-store",
         });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.detail || "live transaction sync failed.");
-        onTransactionsUpdated?.(data.transactions || []);
-        onWalletUpdated?.({ wallet: data.wallet, assets: data.assets || [] });
+        const data = await response.json().catch(() => ({}));
+        if (requestedWalletId !== activeWalletContextRef.current) return;
+        if (!response.ok) throw new Error(data.detail || "Live transaction sync failed.");
+        if (!Array.isArray(data.imported) || !Array.isArray(data.transactions)) {
+          throw new Error("The transaction sync response was incomplete. Saved history was not replaced.");
+        }
+        onTransactionsUpdated?.(data.transactions);
+        if (data.wallet && Array.isArray(data.assets)) {
+          onWalletUpdated?.({ wallet: data.wallet, assets: data.assets, updates: data.updates || [] });
+        }
+        const historyLoaded = await loadTransactionHistory({ offset: 0, append: false });
+        if (requestedWalletId !== activeWalletContextRef.current) return;
         const warnings = Array.isArray(data.warnings) ? data.warnings.filter(Boolean) : [];
-        const importedCount = Array.isArray(data.imported) ? data.imported.length : 0;
+        const importedCount = data.imported.length;
         const syncTime = data.last_transaction_sync_at
           ? new Date(data.last_transaction_sync_at).toLocaleString()
           : "";
         const syncSummary = importedCount
-          ? `Imported ${importedCount} live blockchain transaction(s).`
+          ? "Imported " + importedCount + " live blockchain transaction(s)."
           : "Sync completed; no new live wallet transactions were returned.";
-        setSyncMessage([
-          warnings.length ? "PARTIAL SYNC — " + warnings.join(" • ") : syncSummary,
-          syncTime ? "Transaction sync time: " + syncTime : "A successful transaction-sync timestamp was not supplied; do not treat this as proof that every network synced."
-        ].join(" "));
+        const messages = [];
+        messages.push(warnings.length ? "PARTIAL SYNC — " + warnings.join(" • ") : syncSummary);
+        messages.push(syncTime
+          ? "Transaction sync time: " + syncTime
+          : "A successful transaction-sync timestamp was not supplied; this does not prove every network synced.");
+        if (!historyLoaded) messages.push("Saved transaction history could not be reloaded. Use Retry to check the saved records.");
+        setSyncMessage(messages.join(" "));
       } catch (error) {
-        setSyncMessage(error.message || "live transaction sync failed.");
+        if (requestedWalletId === activeWalletContextRef.current) {
+          setSyncMessage(error.message || "Live transaction sync failed.");
+        }
       } finally {
-        setSyncBusy(false);
+        if (requestedWalletId === activeWalletContextRef.current) setSyncBusy(false);
       }
     }
 
