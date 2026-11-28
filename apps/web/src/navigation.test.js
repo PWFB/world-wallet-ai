@@ -368,9 +368,10 @@ test("Transactions reloads and clears prior-wallet rows when the active wallet c
   const start = featureSource.indexOf("async function loadTransactionHistory");
   const end = featureSource.indexOf("async function verifyDevnetDeposit", start);
   const historyLoader = featureSource.slice(start, end);
-  assert.match(historyLoader, /const requestedWalletId = activeWalletId/);
+  assert.match(historyLoader, /const requestedWalletId = activeWalletContextRef\.current/);
   assert.match(historyLoader, /historyRequestGenerationRef\.current/);
-  assert.match(historyLoader, /requestedWalletId !== activeWalletId/);
+  assert.match(historyLoader, /requestedWalletId !== activeWalletContextRef\.current/);
+  assert.match(featureSource, /const activeWalletContextRef = useRef\(activeWalletId\)/);
   assert.match(featureSource, /\[active, accessToken, apiBaseUrl, activeWalletId\]/);
   assert.match(featureSource, /setHistoryTransactions\(\[\]\)/);
   assert.match(featureSource, /transaction history.*active wallet/i);
