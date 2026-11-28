@@ -422,6 +422,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
         const proofTargets = [
           ["ethereum", "evm", "m/44'/60'/0'/0/0"],
           ["bnb", "evm", "m/44'/60'/0'/0/0"],
+          ["polygon", "evm", "m/44'/60'/0'/0/0"],
           ["sepolia", "evm", "m/44'/60'/1'/0/0"],
           ["bitcoin", "bitcoin", "m/84'/0'/0'/0/0"],
           ["solana_mainnet", "solana", 0],
@@ -431,7 +432,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
           const proofAddress = unlockedAddresses[proofNetwork];
           if (!proofAddress || !addressPairs.some(([name,address]) => name === proofNetwork && address === proofAddress)) continue;
           try {
-            if (!recoveryPhrase && !["ethereum", "bnb"].includes(proofNetwork)) {
+            if (!recoveryPhrase && !["ethereum", "bnb", "polygon"].includes(proofNetwork)) {
               throw new Error("This local backup has no encrypted recovery phrase for deriving this network key.");
             }
             const challengeResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses/challenge", {
@@ -535,6 +536,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
       const proofTargets = [
         ["ethereum", "evm", "m/44'/60'/0'/0/0"],
         ["bnb", "evm", "m/44'/60'/0'/0/0"],
+          ["polygon", "evm", "m/44'/60'/0'/0/0"],
         ["sepolia", "evm", "m/44'/60'/1'/0/0"],
         ["bitcoin", "bitcoin", "m/84'/0'/0'/0/0"],
         ["solana_mainnet", "solana", 0],
@@ -546,7 +548,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
         const publicAddress = attached.find(([name]) => name === networkName)?.[1];
         if (!publicAddress) continue;
         try {
-          if (!recoveryPhrase && !["ethereum", "bnb"].includes(networkName)) {
+          if (!recoveryPhrase && !["ethereum", "bnb", "polygon"].includes(networkName)) {
             throw new Error("Encrypted recovery phrase is unavailable for deriving this network key.");
           }
           const challengeResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses/challenge", {
@@ -704,6 +706,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
           const proofTargets = [
             ["ethereum", addresses.ethereum, "evm", "m/44'/60'/0'/0/0"],
             ["bnb", addresses.bnb, "evm", "m/44'/60'/0'/0/0"],
+            ["polygon", addresses.polygon, "evm", "m/44'/60'/0'/0/0"],
             ["sepolia", addresses.sepolia, "evm", "m/44'/60'/1'/0/0"],
             ["bitcoin", addresses.bitcoin, "bitcoin", "m/84'/0'/0'/0/0"],
             ["solana_mainnet", addresses.solana_mainnet, "solana", 0],

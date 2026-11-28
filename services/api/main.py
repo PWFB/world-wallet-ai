@@ -171,6 +171,7 @@ def normalize_wallet_network(value: str) -> str:
     """Normalize explicit chain names without guessing which network 'mainnet' means."""
     network = re.sub(r"[\s-]+", "_", str(value or "").strip().lower())
     aliases = {
+        "polygon_pos": "polygon",
         "solana": "solana_mainnet",
         "solana_mainnet_beta": "solana_mainnet",
         "mainnet_beta": "solana_mainnet",
@@ -2202,7 +2203,9 @@ def require_bnb_rpc(url: str):
 
 def evm_balance(url: str, address: str):
     raw = rpc_call(url, "eth_getBalance", [address, "latest"])
-    return int(raw, 16) / 10**18 if raw else 0.0
+    if not isinstance(raw, str) or not re.fullmatch(r"0x[0-9a-fA-F]+", raw):
+        raise ValueError("EVM RPC returned an incomplete or invalid native balance")
+    return int(raw, 16) / 10**18
 
 
 def btc_balance(address: str):
@@ -2233,8 +2236,8 @@ def erc20_balance(url: str, contract: str, address: str, decimals: int = 18):
         return None
     data = "0x70a08231" + address[2:].lower().rjust(64, "0")
     raw = rpc_call(url, "eth_call", [{"to":contract,"data":data}, "latest"])
-    if not raw:
-        return 0.0
+    if not isinstance(raw, str) or not re.fullmatch(r"0x[0-9a-fA-F]+", raw):
+        raise ValueError("ERC-20 RPC returned an incomplete or invalid token balance")
     return int(raw, 16) / (10 ** max(0, int(decimals)))
 
 
@@ -7616,14 +7619,14 @@ def list_wallet_addresses(wallet_id: str,user: dict = Depends(current_user)):
 def add_wallet_address(wallet_id: str,request: WalletAddressRequest,user: dict = Depends(current_user)):
     network=normalize_wallet_network(request.network)
     address=request.address.strip()
-    if network in {"ethereum","bnb","sepolia"} and not valid_evm_address(address): raise HTTPException(status_code=400,detail="Invalid EVM address")
+    if network in {"ethereum","bnb","polygon","sepolia"} and not valid_evm_address(address): raise HTTPException(status_code=400,detail="Invalid EVM address")
     if network=="bitcoin" and not valid_bitcoin_address(address): raise HTTPException(status_code=400,detail="Invalid Bitcoin address")
     if network in {"solana_mainnet","solana_devnet"} and not valid_solana_address(address): raise HTTPException(status_code=400,detail="Invalid Solana public address")
-    if network not in {"ethereum","bnb","sepolia","bitcoin","solana_mainnet","solana_devnet"}: raise HTTPException(status_code=400,detail="Unsupported wallet network")
+    if network not in {"ethereum","bnb","polygon","sepolia","bitcoin","solana_mainnet","solana_devnet"}: raise HTTPException(status_code=400,detail="Unsupported wallet network")
     with db() as conn:
         owner=conn.execute("SELECT id FROM wallets WHERE id=%s AND owner_id=%s",(wallet_id,user["id"])).fetchone()
         if not owner: raise HTTPException(status_code=404,detail="Wallet not found")
-        comparison = "lower(address)=lower(%s)" if network in {"ethereum","bnb","sepolia"} else "address=%s"
+        comparison = "lower(address)=lower(%s)" if network in {"ethereum","bnb","polygon","sepolia"} else "address=%s"
         existing=conn.execute(f"SELECT ownership_verified FROM wallet_addresses WHERE wallet_id=%s AND network=%s AND {comparison} FOR UPDATE",(wallet_id,network,address)).fetchone()
         if existing:
             conn.execute(f"UPDATE wallet_addresses SET label=%s WHERE wallet_id=%s AND network=%s AND {comparison}",(request.label.strip(),wallet_id,network,address))
@@ -7720,20 +7723,20 @@ def attach_admin_default_evm_address(wallet_id: str, user: dict = Depends(curren
 @app.post("/api/v1/wallets/{wallet_id}/addresses/challenge")
 def create_wallet_address_challenge(wallet_id: str,request: WalletAddressChallengeRequest,user: dict = Depends(current_user)):
     network=normalize_wallet_network(request.network); address=request.address.strip()
-    if network in {"ethereum","bnb","sepolia"} and not valid_evm_address(address):
+    if network in {"ethereum","bnb","polygon","sepolia"} and not valid_evm_address(address):
         raise HTTPException(status_code=400,detail="Invalid EVM address")
     if network in {"solana_mainnet","solana_devnet"} and not valid_solana_address(address):
         raise HTTPException(status_code=400,detail="Invalid Solana address")
     if network == "bitcoin" and not valid_bitcoin_address(address):
         raise HTTPException(status_code=400,detail="Invalid Bitcoin address")
-    if network not in {"ethereum","bnb","sepolia","bitcoin","solana_mainnet","solana_devnet"}:
+    if network not in {"ethereum","bnb","polygon","sepolia","bitcoin","solana_mainnet","solana_devnet"}:
         raise HTTPException(status_code=400,detail="Unsupported ownership challenge network")
     challenge_id="wac_"+secrets.token_urlsafe(24); issued=int(datetime.now(timezone.utc).timestamp())
     message=(f"World Wallet AI address ownership verification\nWallet: {wallet_id}\nNetwork: {network}\nAddress: {address}\nChallenge: {challenge_id}\nIssued: {issued}\nSign this message only to prove control of this address. This does not authorize a transaction.")
     with db() as conn:
         owner=conn.execute("SELECT id FROM wallets WHERE id=%s AND owner_id=%s",(wallet_id,user["id"])).fetchone()
         if not owner: raise HTTPException(status_code=404,detail="Wallet not found")
-        comparison = "lower(address)=lower(%s)" if network in {"ethereum","bnb","sepolia"} else "address=%s"
+        comparison = "lower(address)=lower(%s)" if network in {"ethereum","bnb","polygon","sepolia"} else "address=%s"
         attached=conn.execute(f"SELECT 1 FROM wallet_addresses WHERE wallet_id=%s AND network=%s AND {comparison}",(wallet_id,network,address)).fetchone()
         if not attached: raise HTTPException(status_code=404,detail="Attach this address before verifying ownership")
         conn.execute("INSERT INTO wallet_address_challenges(id,wallet_id,owner_id,network,address,message,expires_at) VALUES(%s,%s,%s,%s,%s,%s,NOW()+INTERVAL '10 minutes')",(challenge_id,wallet_id,user["id"],network,address,message))
@@ -7755,6 +7758,7 @@ def verify_eip1271_wallet_signature(network: str, address: str, message: str, si
     rpc_config = {
         "ethereum": (ETH_RPC_URL, require_ethereum_mainnet_rpc),
         "bnb": (BSC_RPC_URL, require_bnb_rpc),
+        "polygon": (POLYGON_RPC_URL, require_polygon_rpc),
         "sepolia": (SEPOLIA_RPC_URL, require_sepolia_rpc),
     }
     rpc_url, verify_chain = rpc_config.get(network, ("", None))
@@ -7801,7 +7805,7 @@ def verify_wallet_address(wallet_id: str,request: WalletAddressVerifyRequest,use
         if challenge[4] is not None: raise HTTPException(status_code=409,detail="Verification challenge already used")
         if challenge[3] <= datetime.now(timezone.utc): raise HTTPException(status_code=410,detail="Verification challenge expired")
         network,address,message=challenge[0],challenge[1],challenge[2]
-        if network in {"ethereum","bnb","sepolia"}:
+        if network in {"ethereum","bnb","polygon","sepolia"}:
             from eth_account import Account
             from eth_account.messages import encode_defunct
             try:
@@ -7898,9 +7902,9 @@ def read_wallet_address_balance(wallet_id: str, network: str, address: str, user
     """Read the balance for one attached public address without mutating portfolio assets."""
     network = normalize_wallet_network(network)
     address = address.strip()
-    if network not in {"ethereum", "sepolia", "bnb", "bitcoin", "solana_mainnet", "solana_devnet"}:
+    if network not in {"ethereum", "sepolia", "bnb", "polygon", "bitcoin", "solana_mainnet", "solana_devnet"}:
         raise HTTPException(status_code=400, detail="Unsupported wallet network")
-    if network in {"ethereum", "sepolia", "bnb"} and not valid_evm_address(address):
+    if network in {"ethereum", "sepolia", "bnb", "polygon"} and not valid_evm_address(address):
         raise HTTPException(status_code=400, detail="Invalid EVM address")
     if network == "bitcoin" and not valid_bitcoin_address(address):
         raise HTTPException(status_code=400, detail="Invalid Bitcoin address")
@@ -7910,7 +7914,7 @@ def read_wallet_address_balance(wallet_id: str, network: str, address: str, user
         owner = conn.execute("SELECT id FROM wallets WHERE id=%s AND owner_id=%s", (wallet_id, user["id"])).fetchone()
         if not owner:
             raise HTTPException(status_code=404, detail="Wallet not found")
-        comparison = "lower(address)=lower(%s)" if network in {"ethereum", "sepolia", "bnb"} else "address=%s"
+        comparison = "lower(address)=lower(%s)" if network in {"ethereum", "sepolia", "bnb", "polygon"} else "address=%s"
         attached = conn.execute(
             f"SELECT ownership_verified FROM wallet_addresses WHERE wallet_id=%s AND network=%s AND {comparison}",
             (wallet_id, network, address),
@@ -7932,6 +7936,11 @@ def read_wallet_address_balance(wallet_id: str, network: str, address: str, user
             rpc_url, asset = BSC_RPC_URL, "BNB"
             if not rpc_url: raise HTTPException(status_code=503, detail="BNB Chain RPC is not configured")
             require_bnb_rpc(rpc_url)
+            balance = evm_balance(rpc_url, address)
+        elif network == "polygon":
+            rpc_url, asset = POLYGON_RPC_URL, "POL"
+            if not rpc_url: raise HTTPException(status_code=503, detail="Polygon PoS Mainnet RPC is not configured")
+            require_polygon_rpc(rpc_url)
             balance = evm_balance(rpc_url, address)
         elif network in {"solana_mainnet", "solana_devnet"}:
             if network == "solana_mainnet":
@@ -7958,10 +7967,14 @@ def read_wallet_address_balance(wallet_id: str, network: str, address: str, user
         logger.warning("Wallet balance lookup failed for network=%s error_type=%s", network, type(exc).__name__)
         raise HTTPException(status_code=503, detail=f"{network.replace('_', ' ').title()} balance service unavailable") from exc
     ownership_verified = bool(attached[0])
+    # Polygon balance inspection is intentionally read-only in this release.
+    # A valid ownership signature does not enable POL transfer or settlement flows.
+    spend_eligible = ownership_verified and network != "polygon"
     return {"wallet_id": wallet_id, "network": network, "address": address, "asset": asset,
             "balance": balance, "unit": asset, "read_only": True,
             "ownership_verified": ownership_verified,
-            "spend_eligible": ownership_verified,
+            "spend_eligible": spend_eligible,
+            "spend_eligibility_reason": "Polygon transfers are not enabled in World Wallet AI." if network == "polygon" else None,
             "balance_scope": "verified_wallet" if ownership_verified else "public_address_preview",
             "synced_at": datetime.now(timezone.utc).isoformat()}
 

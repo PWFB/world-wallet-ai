@@ -6,6 +6,8 @@ const appSource = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
 const appCssSource = readFileSync(new URL("./App.css", import.meta.url), "utf8");
 const featureSource = readFileSync(new URL("./FeaturePage.jsx", import.meta.url), "utf8");
 const walletVaultSource = readFileSync(new URL("./WalletVault.jsx", import.meta.url), "utf8");
+const walletAddressesSource = readFileSync(new URL("./wallet-addresses.js", import.meta.url), "utf8");
+const walletAddressTestsSource = readFileSync(new URL("./wallet-addresses.test.js", import.meta.url), "utf8");
 const balmzAiSource = readFileSync(new URL("./BalmzAI.jsx", import.meta.url), "utf8");
 const returnCenterSource = readFileSync(new URL("./MainnetReturnCenter.jsx", import.meta.url), "utf8");
 const aptSource = readFileSync(new URL("../../../apps/android-aptido/app/src/main/java/com/balmz/aptido/MainActivity.kt", import.meta.url), "utf8");
@@ -601,4 +603,18 @@ test("WalletVault import stays local until an explicit attach action sends only 
   assert.match(attachFlow, /JSON\.stringify\(\{ challenge_id: challenge\.challenge_id, signature:/);
   assert.doesNotMatch(attachFlow, /JSON\.stringify\(\{[^}]*mnemonic/);
   assert.doesNotMatch(attachFlow, /JSON\.stringify\(\{[^}]*privateKey/);
+});
+
+
+test("Wallets derives Polygon from the EVM key, attaches it, verifies ownership, and keeps transfers disabled", () => {
+  assert.match(walletAddressesSource, /polygon:\s*ethereum/);
+  assert.match(walletAddressTestsSource, /assert\.equal\(addresses\.polygon, addresses\.ethereum\)/);
+  assert.match(featureSource, /"polygon", "bitcoin", "solana_mainnet"/);
+  assert.ok(featureSource.includes('<option value="polygon">Polygon PoS Mainnet</option>'));
+  assert.match(featureSource, /\["ethereum", "sepolia", "bnb", "polygon"\]\.includes\(a\.network\)/);
+  assert.match(featureSource, /verified read-only balance; Polygon transfers disabled/);
+  assert.match(walletVaultSource, /\["polygon", "evm", "m\/44'\/60'\/0'\/0\/0"\]/);
+  assert.match(walletVaultSource, /\["polygon", addresses\.polygon, "evm", "m\/44'\/60'\/0'\/0\/0"\]/);
+  assert.match(walletVaultSource, /!recoveryPhrase && !\["ethereum", "bnb", "polygon"\]\.includes\(proofNetwork\)/);
+  assert.match(walletVaultSource, /!recoveryPhrase && !\["ethereum", "bnb", "polygon"\]\.includes\(networkName\)/);
 });

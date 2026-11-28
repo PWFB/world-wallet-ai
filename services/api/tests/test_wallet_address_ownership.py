@@ -202,6 +202,78 @@ class WalletAddressOwnershipTests(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 400)
         self.assertIsNone(connection.challenge[4])
 
+
+    def test_polygon_eoa_signature_verifies_without_enabling_transfer_flow(self):
+        from eth_account import Account
+        from eth_account.messages import encode_defunct
+
+        account = Account.create()
+        message = "World Wallet AI Polygon ownership challenge"
+        challenge = (
+            "polygon",
+            account.address,
+            message,
+            datetime.now(timezone.utc) + timedelta(minutes=5),
+            None,
+        )
+        connection = FakeConnection(challenge)
+        signature = Account.sign_message(
+            encode_defunct(text=message), private_key=account.key
+        ).signature.hex()
+        request = main.WalletAddressVerifyRequest(
+            challenge_id="wac_polygon_eoa_1234",
+            signature=signature,
+        )
+        with patch.object(main, "db", return_value=FakeDatabaseContext(connection)):
+            result = main.verify_wallet_address("wallet_test", request, {"id": "user_test"})
+
+        self.assertEqual(result["status"], "verified")
+        self.assertTrue(result["ownership_verified"])
+        update = next(
+            sql for sql in connection.statements
+            if "UPDATE wallet_addresses SET ownership_verified=TRUE" in sql
+        )
+        self.assertIn("lower(address)=lower(%s)", update)
+        self.assertEqual(connection.challenge[0], "polygon")
+        self.assertIsNotNone(connection.challenge[4])
+
+    def test_polygon_erc1271_signature_uses_polygon_rpc_and_chain_guard(self):
+        from eth_account import Account
+        from eth_account.messages import encode_defunct
+
+        owner = "0x1111111111111111111111111111111111111111"
+        signer = Account.create()
+        message = "World Wallet AI Polygon smart-wallet ownership challenge"
+        challenge = (
+            "polygon",
+            owner,
+            message,
+            datetime.now(timezone.utc) + timedelta(minutes=5),
+            None,
+        )
+        connection = FakeConnection(challenge)
+        signature = Account.sign_message(
+            encode_defunct(text=message), private_key=signer.key
+        ).signature.hex()
+        request = main.WalletAddressVerifyRequest(
+            challenge_id="wac_polygon_erc1271_1234",
+            signature=signature,
+        )
+        with (
+            patch.object(main, "db", return_value=FakeDatabaseContext(connection)),
+            patch.object(main, "POLYGON_RPC_URL", "https://polygon.example"),
+            patch.object(main, "require_polygon_rpc") as chain_check,
+            patch.object(main, "rpc_call", return_value="0x1626ba7e" + "0" * 56) as rpc,
+        ):
+            result = main.verify_wallet_address("wallet_test", request, {"id": "user_test"})
+
+        self.assertEqual(result["status"], "verified")
+        self.assertTrue(result["ownership_verified"])
+        chain_check.assert_called_once_with("https://polygon.example")
+        rpc.assert_called_once()
+        self.assertEqual(rpc.call_args.args[1], "eth_call")
+        self.assertEqual(connection.challenge[0], "polygon")
+
     def test_used_challenge_cannot_be_replayed(self):
         from eth_account import Account
         from eth_account.messages import encode_defunct
@@ -398,6 +470,28 @@ class WalletAddressAttachTests(unittest.TestCase):
         self.assertTrue(connection.inserted)
         insert = next(sql for sql in connection.statements if sql.startswith("insert into wallet_addresses"))
         self.assertIn("ownership_verified) values(%s,%s,%s,%s,false)", insert)
+
+
+    def test_polygon_address_is_attached_unverified_using_case_insensitive_evm_identity(self):
+        connection = WalletAddressAttachConnection()
+        request = main.WalletAddressRequest(
+            network="polygon", address=self.address, label="Polygon PoS Mainnet"
+        )
+        with (
+            patch.object(main, "db", return_value=FakeDatabaseContext(connection)),
+            patch.object(main, "valid_evm_address", return_value=True),
+        ):
+            result = main.add_wallet_address("wallet_test", request, self.user)
+
+        self.assertEqual(result["status"], "connected")
+        self.assertEqual(result["address"]["network"], "polygon")
+        self.assertFalse(result["address"]["ownership_verified"])
+        lookup = next(
+            (sql, params) for sql, params in zip(connection.statements, connection.params)
+            if sql.startswith("select ownership_verified from wallet_addresses")
+        )
+        self.assertIn("lower(address)=lower(%s)", lookup[0])
+        self.assertEqual(lookup[1], ("wallet_test", "polygon", self.address))
 
     def test_duplicate_address_preserves_existing_verified_state(self):
         connection = WalletAddressAttachConnection(existing=True)

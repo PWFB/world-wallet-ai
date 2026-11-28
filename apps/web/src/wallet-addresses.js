@@ -208,6 +208,7 @@ export async function deriveWalletAddresses(mnemonicPhrase) {
     return Object.freeze({
       ethereum,
       bnb,
+      polygon: ethereum,
       bitcoin,
       solana_mainnet: solanaMainnet,
       sepolia,

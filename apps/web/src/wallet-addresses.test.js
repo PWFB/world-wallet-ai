@@ -22,6 +22,7 @@ test("one mainnet wallet derives compatible Ethereum and BNB addresses", async (
   const addresses = await deriveWalletAddresses(TEST_MNEMONIC);
   assert.equal(addresses.ethereum, "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266");
   assert.equal(addresses.bnb, addresses.ethereum);
+  assert.equal(addresses.polygon, addresses.ethereum);
   assert.match(addresses.bitcoin, /^bc1q[0-9a-z]{20,}$/);
   assert.equal(base58DecodedLength(addresses.solana_mainnet), 32);
 });
