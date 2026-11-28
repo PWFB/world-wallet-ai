@@ -622,7 +622,7 @@ test("Wallets derives Polygon from the EVM key, attaches it, verifies ownership,
 
 test("verified Polygon POL balances appear in Portfolio Mainnet holdings and activity labels", () => {
   const portfolioStart = featureSource.indexOf('if (active === "Portfolio")');
-  const portfolioEnd = featureSource.indexOf('if (active === "Send")', portfolioStart);
+  const portfolioEnd = featureSource.indexOf('if (active === "Markets")', portfolioStart);
   const portfolio = featureSource.slice(portfolioStart, portfolioEnd);
   assert.match(portfolio, /const mainnetNetworks = \["bitcoin", "ethereum", "bnb", "polygon", "solana_mainnet"\]/);
   assert.match(portfolio, /Polygon PoS/);
