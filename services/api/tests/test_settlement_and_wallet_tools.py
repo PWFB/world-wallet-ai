@@ -1280,6 +1280,8 @@ class WalletValuationSummaryTests(unittest.TestCase):
         self.assertIn("Do not send again until this hash is checked.", feature_page)
         self.assertIn("the reservation remains pending and was not cancelled", feature_page)
         self.assertIn('if (rejected && transactionId)', feature_page)
+        self.assertIn("Retry on-chain verification", feature_page)
+        self.assertIn('JSON.stringify({ transaction_id: transaction.id, tx_hash: transaction.tx_hash })', feature_page)
 
 
     def test_broadcast_hash_is_committed_before_rpc_verification_can_fail(self):
