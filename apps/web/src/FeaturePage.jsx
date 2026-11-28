@@ -1289,15 +1289,18 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     </div>
     {message && <div className={/unable|invalid|failed|enter|select/i.test(message) ? "feature-error" : "feature-success"}>{message}</div>}
     <WalletVault key={accountUserId || "anonymous"} accessToken={accessToken} apiBaseUrl={apiBaseUrl} userId={accountUserId} allowedServerWalletIds={wallets.map(item => item.id)} serverWalletNumberById={Object.fromEntries(wallets.map(item => [item.id, item.wallet_number || ""]))} activeWalletId={walletId} onWalletSelected={switchWallet} onWalletCreated={async () => {
+      const operationGeneration = walletSwitchGeneration.current;
+      const isCurrentOperation = () => operationGeneration === walletSwitchGeneration.current;
       const reloadResult = await loadWallets();
+      if (!isCurrentOperation()) return;
       if (!reloadResult?.loaded) {
         setMessage("Wallet data was saved, but the account wallet list could not be reloaded. Retry Wallets refresh.");
         return;
       }
       try {
-        await refreshActiveWallet();
+        await refreshActiveWallet(isCurrentOperation);
       } catch (error) {
-        setMessage("Wallet data was saved. Live balance refresh is unavailable: " + (error?.message || "retry refresh from Wallets."));
+        if (isCurrentOperation()) setMessage("Wallet data was saved. Live balance refresh is unavailable: " + (error?.message || "retry refresh from Wallets."));
       }
     }} />
     <div className="feature-grid">
