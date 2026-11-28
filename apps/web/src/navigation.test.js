@@ -487,9 +487,13 @@ test("switching Wallets invalidates prior balance data and reloads the server-se
   assert.match(switchSource, /POST/);
   assert.match(switchSource, /\/api\/v1\/wallets\/active/);
   assert.match(switchSource, /JSON\.stringify\(\{ wallet_id: id \}\)/);
-  assert.ok(switchSource.indexOf("await refreshActiveWallet()") < switchSource.indexOf("await loadWallets()"),
-    "switch must refresh the canonical wallet and then reload its saved addresses");
-  assert.match(switchSource, /Wallet switched\. Live balances now belong to the selected wallet/);
+  assert.ok(switchSource.indexOf("const refreshResponse = await fetch") < switchSource.indexOf("await loadWallets()"),
+    "switch must attempt live refresh before reloading the canonical wallet list");
+  assert.match(switchSource, /if \(!refreshResponse\.ok\) \{[\s\S]*?refreshWarning =/);
+  assert.match(switchSource, /Live balance refresh failed/);
+  assert.match(switchSource, /Always read the server's canonical active_wallet_id/);
+  assert.match(switchSource, /await loadWallets\(\)/);
+  assert.match(switchSource, /Wallet switched\. The selected wallet is active\./);
 });
 
 
@@ -518,4 +522,20 @@ test("Wallets invalidates in-flight address actions when the active wallet chang
   assert.match(verifyFlow, /if \(isCurrentOperation\(\)\) setVerificationBusy\(""\)/);
   assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return;\s*const verifyResponse = await fetch/);
   assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return;[\s\S]*?setWalletAddresses\(refreshedAddresses\)/);
+});
+
+
+test("Wallet switch reloads the server-selected wallet even when live refresh fails", () => {
+  const start = featureSource.indexOf("const switchWallet = async id =>");
+  const end = featureSource.indexOf("const addAddress = async", start);
+  const source = featureSource.slice(start, end);
+  const refreshStart = source.indexOf("const refreshResponse = await fetch");
+  const refreshCatch = source.indexOf("} catch (error) {", refreshStart);
+  const canonicalReload = source.indexOf("await loadWallets()", refreshCatch);
+  assert.ok(refreshStart >= 0 && refreshCatch > refreshStart, "refresh must have an isolated failure handler");
+  assert.ok(canonicalReload > refreshCatch, "canonical wallet reload must follow the refresh failure handler");
+  assert.match(source, /const walletSwitchGeneration = useRef\(0\)/);
+  assert.match(source, /const switchGeneration = \+\+walletSwitchGeneration\.current/);
+  assert.match(source, /if \(!isCurrentSwitch\(\)\) return/);
+  assert.match(source, /if \(isCurrentSwitch\(\)\) setBusy\(false\)/);
 });
