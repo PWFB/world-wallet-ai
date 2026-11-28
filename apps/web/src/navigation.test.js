@@ -742,3 +742,16 @@ test("Send and Withdraw destination validation is network-specific and fails clo
   assert.match(featureSource, /destinationLooksValid \? "Address format looks valid"/);
   assert.match(featureSource, /disabled=\{busy \|\| !amount[\s\S]*?\|\| !destinationLooksValid/);
 });
+
+
+test("Receive and Deposit load addresses only from the selected wallet and reject mismatched responses", () => {
+  const start = featureSource.indexOf('if (active !== "Receive" && active !== "Deposit") return;');
+  const end = featureSource.indexOf("function persistExternalConnection", start);
+  const loader = featureSource.slice(start, end);
+  assert.ok(start >= 0 && end > start, "Receive/Deposit address loader must exist");
+  assert.match(loader, /\/api\/v1\/wallets\/" \+ encodeURIComponent\(activeWalletId\) \+ "\/addresses/);
+  assert.match(loader, /String\(data\.wallet_id \|\| ""\) !== String\(activeWalletId\)/);
+  assert.match(loader, /if \(!Array\.isArray\(data\.addresses\)\)/);
+  assert.doesNotMatch(loader, /\/api\/v1\/wallet\/addresses/);
+  assert.match(loader, /getLocalReceiveAddresses\(activeWalletId, accountUserId\)/);
+});
