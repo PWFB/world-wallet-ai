@@ -706,6 +706,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
           const proofTargets = [
             ["ethereum", addresses.ethereum, "evm", "m/44'/60'/0'/0/0"],
             ["bnb", addresses.bnb, "evm", "m/44'/60'/0'/0/0"],
+            ["polygon", addresses.polygon, "evm", "m/44'/60'/0'/0/0"],
             ["sepolia", addresses.sepolia, "evm", "m/44'/60'/1'/0/0"],
             ["bitcoin", addresses.bitcoin, "bitcoin", "m/84'/0'/0'/0/0"],
             ["solana_mainnet", addresses.solana_mainnet, "solana", 0],
