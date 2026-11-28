@@ -432,3 +432,71 @@ class WalletAddressAttachTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PolygonWalletAddressConnection:
+    def __init__(self):
+        self.inserted = False
+        self.statements = []
+        self.params = []
+
+    def execute(self, sql, params=None):
+        normalized = " ".join(sql.split()).lower()
+        self.statements.append(normalized)
+        self.params.append(params)
+        if normalized.startswith("select id from wallets where id=%s and owner_id=%s"):
+            return Result(("wallet_test",))
+        if normalized.startswith("select ownership_verified from wallet_addresses"):
+            return Result((False,) if self.inserted else None)
+        if normalized.startswith("insert into wallet_addresses"):
+            self.inserted = True
+            return Result()
+        if normalized.startswith("insert into wallet_audit_events"):
+            return Result()
+        raise AssertionError("Unexpected SQL: " + normalized)
+
+    def commit(self):
+        pass
+
+
+class PolygonWalletAddressTests(unittest.TestCase):
+    def test_polygon_address_can_be_attached_and_balance_reads_polygon_chain(self):
+        address = "0x1111111111111111111111111111111111111111"
+        connection = PolygonWalletAddressConnection()
+        user = {"id": "user_test", "email": "member@example.com"}
+        with patch.object(main, "db", return_value=FakeDatabaseContext(connection)):
+            attached = main.add_wallet_address(
+                "wallet_test",
+                main.WalletAddressRequest(network="polygon", address=address, label="Polygon PoS"),
+                user,
+            )
+        self.assertEqual(attached["address"]["network"], "polygon")
+        self.assertFalse(attached["address"]["ownership_verified"])
+        self.assertTrue(connection.inserted)
+
+        balance_connection = PolygonWalletAddressConnection()
+        balance_connection.inserted = True
+        with (
+            patch.object(main, "db", return_value=FakeDatabaseContext(balance_connection)),
+            patch.object(main, "POLYGON_RPC_URL", "https://polygon.example"),
+            patch.object(main, "require_polygon_rpc") as chain_check,
+            patch.object(main, "evm_balance", return_value=0.125) as read_balance,
+        ):
+            result = main.read_wallet_address_balance("wallet_test", "polygon", address, user)
+        chain_check.assert_called_once_with("https://polygon.example")
+        read_balance.assert_called_once_with("https://polygon.example", address)
+        self.assertEqual(result["asset"], "POL")
+        self.assertEqual(result["balance"], 0.125)
+        self.assertFalse(result["ownership_verified"])
+        self.assertEqual(result["balance_scope"], "public_address_preview")
+
+    def test_polygon_balance_rejects_an_address_not_attached_to_the_owned_wallet(self):
+        from fastapi import HTTPException
+        connection = PolygonWalletAddressConnection()
+        user = {"id": "user_test"}
+        with patch.object(main, "db", return_value=FakeDatabaseContext(connection)):
+            with self.assertRaises(HTTPException) as caught:
+                main.read_wallet_address_balance(
+                    "wallet_test", "polygon", "0x1111111111111111111111111111111111111111", user
+                )
+        self.assertEqual(caught.exception.status_code, 404)
