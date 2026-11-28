@@ -2900,7 +2900,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
           <div className="wallet-card-heading"><span className="wallet-action-icon">{send ? "↗" : "⇥"}</span><div><h2>{send ? "Transfer details" : "Withdrawal details"}</h2><p>Fields marked below are required before continuing.</p></div></div>
           <label>Asset to {send ? "send" : "withdraw"}
             <select value={asset} onChange={e => { setAsset(e.target.value); setAmount(""); setMessage(""); }}>
-              {assets.map(a => { const available = Math.max(0, Number(a.available_balance ?? a.available ?? a.balance ?? 0)); return <option key={a.symbol} value={a.symbol}>{a.symbol} · {number(available)} available</option>; })}
+              {assets.map(a => { const rawAvailable = a.available_balance ?? a.available ?? a.balance; const parsedAvailable = rawAvailable === null || rawAvailable === undefined || String(rawAvailable).trim() === "" || typeof rawAvailable === "boolean" ? NaN : Number(rawAvailable); const availableLabel = Number.isFinite(parsedAvailable) && parsedAvailable >= 0 ? number(parsedAvailable) : "Unavailable"; return <option key={a.symbol} value={a.symbol}>{a.symbol} · {availableLabel} available</option>; })}
             </select>
           </label>
           <div className="wallet-amount-box">

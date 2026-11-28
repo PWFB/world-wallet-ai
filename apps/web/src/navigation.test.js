@@ -445,3 +445,10 @@ test("Wallets address balance refresh is bounded and leaves timed-out data unava
   assert.match(refresh, /Balance remains unavailable; no zero balance was assumed/);
   assert.ok(refresh.includes("loading: false, error: error.message"));
 });
+
+test("Send and Withdraw asset choices distinguish unavailable balances from verified zero", () => {
+  assert.match(featureSource, /const rawAvailable = a\.available_balance \?\? a\.available \?\? a\.balance/);
+  assert.match(featureSource, /typeof rawAvailable === "boolean" \? NaN : Number\(rawAvailable\)/);
+  assert.match(featureSource, /Number\.isFinite\(parsedAvailable\) && parsedAvailable >= 0 \? number\(parsedAvailable\) : "Unavailable"/);
+  assert.doesNotMatch(featureSource, /Math\.max\(0, Number\(a\.available_balance \?\? a\.available \?\? a\.balance \?\? 0\)\)/);
+});
