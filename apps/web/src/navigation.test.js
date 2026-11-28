@@ -434,7 +434,7 @@ test("Wallets address balance refresh is bounded and leaves timed-out data unava
   const timeoutHelperStart = featureSource.indexOf("async function fetchWalletAddressBalanceWithTimeout");
   const timeoutHelperEnd = featureSource.indexOf("async function walletAuthHeaders", timeoutHelperStart);
   const timeoutHelper = featureSource.slice(timeoutHelperStart, timeoutHelperEnd);
-  assert.match(timeoutHelper, /await fetch\(url[\\s\\S]*?await response\.json\(\)/);
+  assert.match(timeoutHelper, /await fetch\(url[\s\S]*?await response\.json\(\)/);
   assert.match(timeoutHelper, /return \{ response, data \}/);
   assert.match(featureSource, /Wallet address balance request timed out after 20 seconds/);
   const start = featureSource.indexOf("const checkAddressBalance = async item =>");
