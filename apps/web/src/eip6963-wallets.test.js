@@ -9,11 +9,11 @@ test("normalizes decimal and hexadecimal EVM chain IDs", () => {
   assert.ok(Number.isNaN(normalizeEvmChainId("not-a-chain")));
 });
 
-test("maps only the supported Ethereum, BNB and Sepolia networks", () => {
+test("maps supported Ethereum, BNB, Polygon and Sepolia networks", () => {
   assert.equal(networkForEvmChain("0x1"), "ethereum");
   assert.equal(networkForEvmChain(56), "bnb");
   assert.equal(networkForEvmChain("11155111"), "sepolia");
-  assert.equal(networkForEvmChain(137), "");
+  assert.equal(networkForEvmChain(137), "polygon");
 });
 
 test("discovers EIP-6963 providers and de-duplicates injected fallbacks", async () => {

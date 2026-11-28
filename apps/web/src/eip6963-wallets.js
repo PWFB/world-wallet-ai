@@ -1,4 +1,4 @@
-const EVM_CHAIN_NETWORKS = Object.freeze({ 1: "ethereum", 56: "bnb", 11155111: "sepolia" });
+const EVM_CHAIN_NETWORKS = Object.freeze({ 1: "ethereum", 56: "bnb", 137: "polygon", 11155111: "sepolia" });
 
 export function normalizeEvmChainId(value) {
   if (typeof value === "number" && Number.isFinite(value)) return value;
