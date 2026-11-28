@@ -201,7 +201,7 @@ test("Wallets page exposes a provider-specific OKX EVM connection flow", () => {
 });
 
 test("WalletConnect ownership proof requires only the target EVM chain and personal_sign", () => {
-  assert.match(featureSource, /chains: \[1, 56, 11155111\]/,
+  assert.match(featureSource, /chains: \[1, 56, 137, 11155111\]/,
     "the general WalletConnect connection can still request all supported EVM networks");
   const proofStart = featureSource.indexOf("const verifyAddressOwnership");
   const proofEnd = featureSource.indexOf("const checkAddressBalance", proofStart);
