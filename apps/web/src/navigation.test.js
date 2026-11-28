@@ -308,10 +308,11 @@ test("injected wallet discovery utilities map supported chains and impose reques
   assert.match(source, /60000/); // connection handler's account-request timeout
 });
 
-test("wallet balance UI never converts missing provider data into a zero balance", () => {
-  assert.match(featureSource, /rawBalance = data\?\.balance/);
-  assert.match(featureSource, /Number\.isFinite\(parsedBalance\)/);
-  assert.match(featureSource, /no zero balance was assumed/);
+test("wallet balance UI validates provider data and never assumes a zero balance", () => {
+  assert.match(featureSource, /validateWalletAddressBalanceResponse\(data/);
+  assert.match(walletAddressBalanceSource, /const balance = typeof data\.balance/);
+  assert.match(walletAddressBalanceSource, /Number\.isFinite\(balance\)/);
+  assert.match(walletAddressBalanceSource, /no zero balance was assumed/);
 });
 
 
