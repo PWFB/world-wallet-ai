@@ -14,11 +14,26 @@ function explorerUrl(event) {
   const solanaSignature = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(hash);
   if (network === "bitcoin") return bitcoinHash ? "https://blockstream.info/tx/" + hash : "";
   if (network === "bnb") return evmHash ? "https://bscscan.com/tx/" + hash : "";
+  if (network === "polygon") return evmHash ? "https://polygonscan.com/tx/" + hash : "";
   if (network === "sepolia") return evmHash ? "https://sepolia.etherscan.io/tx/" + hash : "";
   if (network === "ethereum") return evmHash ? "https://etherscan.io/tx/" + hash : "";
   if (network === "solana_mainnet" || network === "solana") return solanaSignature ? "https://solscan.io/tx/" + hash : "";
   if (network === "solana_devnet") return solanaSignature ? "https://explorer.solana.com/tx/" + hash + "?cluster=devnet" : "";
   return "";
+}
+
+function networkLabel(value) {
+  const network = String(value || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  const labels = {
+    ethereum: "Ethereum Mainnet",
+    bnb: "BNB Chain Mainnet",
+    polygon: "Polygon PoS Mainnet",
+    bitcoin: "Bitcoin Mainnet",
+    solana_mainnet: "Solana Mainnet",
+    solana_devnet: "Solana Devnet",
+    sepolia: "Ethereum Sepolia (testnet)",
+  };
+  return labels[network] || value || "Network not recorded";
 }
 
 function friendlyStatus(event) {
@@ -149,7 +164,7 @@ export default function ActivityTrace({ accessToken = "", apiBaseUrl = "", setAc
             return <div className="tool-row" key={event.event_type + ":" + event.id + ":" + index}>
               <div style={{ minWidth: 0 }}>
                 <b>{isTx ? (event.asset || "Asset") + " · " + (event.action || "transaction") : (event.action || "Wallet activity") + " · " + (event.resource || "wallet")}</b>
-                <small>{event.created_at ? new Date(event.created_at).toLocaleString() : "Timestamp unavailable"} · {event.network || "Network not recorded"} · {state}</small>
+                <small>{event.created_at ? new Date(event.created_at).toLocaleString() : "Timestamp unavailable"} · {networkLabel(event.network)} · {state}</small>
                 {isTx && <small>{event.amount == null ? "Amount unavailable" : event.amount + " " + (event.asset || "")} · {Number(event.confirmations || 0)} confirmations reported</small>}
                 {event.reference && <small>Reference: {event.reference}</small>}
                 {event.tx_hash && <small>Transaction: <code>{short(event.tx_hash)}</code></small>}
