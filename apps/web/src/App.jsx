@@ -2184,6 +2184,7 @@ function App() {
   const traceNetworkLabels = {
     ethereum: "Ethereum Mainnet",
     bnb: "BNB Chain Mainnet",
+    polygon: "Polygon PoS Mainnet",
     bitcoin: "Bitcoin Mainnet",
     solana_mainnet: "Solana Mainnet",
     sepolia: "Ethereum Sepolia (testnet)",
