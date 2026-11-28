@@ -970,6 +970,44 @@ class SettlementAndWalletToolTests(unittest.TestCase):
         for forbidden in ("private_key", "privatekey", "seed_phrase", "mnemonic", "secret_key"):
             self.assertNotIn(forbidden, serialized)
 
+
+    def test_polygon_is_rejected_by_send_and_withdraw_api_before_any_reservation(self):
+        from decimal import Decimal
+        from fastapi import HTTPException
+
+        user = {"id": "user_test", "wallet_id": "wallet_test"}
+        destination = "0x" + "2" * 40
+        for asset in ("POL", "ETH", "USDT"):
+            with self.subTest(action="send", asset=asset):
+                request = main.TransferRequest(
+                    idempotency_key="polygon_send_" + asset.lower(),
+                    asset=asset,
+                    amount=Decimal("1"),
+                    recipient=destination,
+                    network="polygon",
+                )
+                with patch.object(main, "db") as database:
+                    with self.assertRaises(HTTPException) as caught:
+                        main.transfer(request, user)
+                self.assertEqual(caught.exception.status_code, 400)
+                self.assertIn("not supported on the polygon network", caught.exception.detail)
+                database.assert_not_called()
+
+            with self.subTest(action="withdraw", asset=asset):
+                request = main.WithdrawalRequest(
+                    idempotency_key="polygon_withdraw_" + asset.lower(),
+                    asset=asset,
+                    amount=Decimal("1"),
+                    destination=destination,
+                    network="polygon",
+                )
+                with patch.object(main, "db") as database:
+                    with self.assertRaises(HTTPException) as caught:
+                        main.withdrawal(request, user)
+                self.assertEqual(caught.exception.status_code, 400)
+                self.assertIn("not supported on the polygon network", caught.exception.detail)
+                database.assert_not_called()
+
     def test_transfer_and_withdrawal_routes_do_not_claim_to_broadcast(self):
         transfer_route = next(
             route for route in main.app.routes
