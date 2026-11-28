@@ -508,8 +508,8 @@ test("Wallets invalidates in-flight address actions when the active wallet chang
   assert.match(addFlow, /const isCurrentOperation = \(\) => operationGeneration === walletLoadGeneration\.current/);
   assert.match(addFlow, /if \(!isCurrentOperation\(\)\) return/);
   assert.match(addFlow, /if \(isCurrentOperation\(\)\) setBusy\(false\)/);
-  assert.match(addFlow, /const addressStatusPrefix = ownershipVerified[\\s\\S]*Address saved; ownership remains unverified\\./);
-  assert.doesNotMatch(addFlow, /Address saved and verified\\./);
+  assert.match(addFlow, /const addressStatusPrefix = ownershipVerified[\s\S]*Address saved; ownership remains unverified\./);
+  assert.doesNotMatch(addFlow, /Address saved and verified\./);
 
   const balanceStart = featureSource.indexOf("const checkAddressBalance = async item =>", verifyStart);
   const verifyFlow = featureSource.slice(verifyStart, balanceStart);
