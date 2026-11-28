@@ -658,3 +658,29 @@ test("Activity Trace opens real Polygon transaction hashes on Polygonscan", () =
   assert.match(source, /networkLabel\(event\.network\)/);
   assert.ok(source.includes(String.raw`replace(/[\s-]+/g, "_")`));
 });
+
+
+test("Deposit can sync verified incoming chain activity and reload history without fabricating deposit success", () => {
+  assert.match(featureSource, /const activeWalletContextRef = useRef\(activeWalletId\)/);
+  assert.match(featureSource, /const requestedWalletId = activeWalletContextRef\.current/);
+  assert.match(featureSource, /async function syncDepositHistory\(\)/);
+  const start = featureSource.indexOf("async function syncDepositHistory()");
+  const end = featureSource.indexOf("async function verifyDevnetDeposit()", start);
+  const syncFlow = featureSource.slice(start, end);
+  assert.match(syncFlow, /\/api\/v1\/transactions\/sync/);
+  assert.match(syncFlow, /requestedWalletId !== activeWalletContextRef\.current/);
+  assert.match(syncFlow, /Array\.isArray\(data\.imported\)/);
+  assert.match(syncFlow, /Array\.isArray\(data\.transactions\)/);
+  assert.match(syncFlow, /onTransactionsUpdated\?\.\(data\.transactions\)/);
+  assert.match(syncFlow, /await loadTransactionHistory\(\{ offset: 0, append: false \}\)/);
+  assert.match(syncFlow, /Review each saved status and confirmation count below/);
+  assert.match(syncFlow, /does not prove that no deposit exists/);
+  assert.doesNotMatch(syncFlow, /Deposit confirmed|Deposit completed successfully/);
+
+  const depositStart = featureSource.indexOf('if (active === "Deposit")');
+  const receiveStart = featureSource.indexOf('if (active === "Receive")', depositStart);
+  const depositFlow = featureSource.slice(depositStart, receiveStart);
+  assert.match(depositFlow, /onClick=\{syncDepositHistory\}/);
+  assert.match(depositFlow, /Sync incoming transaction history/);
+  assert.match(depositFlow, /A successful sync request alone does not confirm a deposit/);
+});
