@@ -1,4 +1,5 @@
 import { validateTransferDestination } from "./wallet-transfer-validation.js";
+import { validateWalletListResponse } from "./wallet-list-response.js";
 import { lazy, useEffect, useRef, useState } from "react";
 import { getNeonAccessToken } from "./auth-client.js";
 import { isUsableNeonAccessToken } from "./neon-token.js";
@@ -294,12 +295,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     setBusy(true);
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/wallets", { headers: await walletAuthHeaders(accessToken) });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
       if (!response.ok) throw new Error(data.detail || "Unable to load wallets.");
-      const nextWallets = Array.isArray(data.wallets) ? data.wallets : [];
+      const { wallets: nextWallets, activeWalletId: activeId } = validateWalletListResponse(data);
       setWallets(nextWallets);
-      const activeId = data.active_wallet_id || nextWallets.find(w => w.active)?.id || "";
       setWalletId(activeId);
       const addressesLoaded = await loadAddresses(activeId, generation);
       if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };

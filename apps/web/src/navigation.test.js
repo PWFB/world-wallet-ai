@@ -13,6 +13,7 @@ const balmzAiSource = readFileSync(new URL("./BalmzAI.jsx", import.meta.url), "u
 const returnCenterSource = readFileSync(new URL("./MainnetReturnCenter.jsx", import.meta.url), "utf8");
 const aptSource = readFileSync(new URL("../../../apps/android-aptido/app/src/main/java/com/balmz/aptido/MainActivity.kt", import.meta.url), "utf8");
 import { NAVIGATION_ICONS, ROOT_SHORTCUTS, WALLET_NAVIGATION } from "./navigation.js";
+import { validateWalletListResponse } from "./wallet-list-response.js";
 
 test("transaction explorer links normalize whitespace and hyphenated network names correctly", () => {
   assert.ok(featureSource.includes('replace(/[\\s-]+/g, "_")'),
@@ -781,4 +782,23 @@ test("Receive and Deposit show ownership verification before users rely on a rec
     assert.match(flow, /Ownership not verified by server · this address is not included in verified deposit sync/);
   }
   assert.match(featureSource, /ownership_verified === true/);
+});
+
+test("wallet list validation requires unique wallet IDs and a canonical active wallet", () => {
+  assert.equal(validateWalletListResponse({ wallets: [{ id: "a" }, { id: "b", active: true }] }).activeWalletId, "b");
+  assert.equal(validateWalletListResponse({ wallets: [{ id: "a" }, { id: "b" }], active_wallet_id: "a" }).activeWalletId, "a");
+  assert.throws(() => validateWalletListResponse({ wallets: null }), /invalid wallet list/);
+  assert.throws(() => validateWalletListResponse({ wallets: [{ id: "a" }, { id: "a" }] }), /duplicate wallet ID/);
+  assert.throws(() => validateWalletListResponse({ wallets: [{ id: "a" }], active_wallet_id: "foreign" }), /not present in the wallet list/);
+  assert.throws(() => validateWalletListResponse({ wallets: [{ id: "a", active: true }, { id: "b", active: true }] }), /conflicting active wallets/);
+  assert.throws(() => validateWalletListResponse({ wallets: [{ id: "a", active: true }], active_wallet_id: "b" }), /conflicting active wallet selections/);
+});
+test("WalletManager rejects malformed wallet lists instead of treating them as an empty account", () => {
+  const start = featureSource.indexOf("const loadWallets = async");
+  const end = featureSource.indexOf("useEffect(() => {", start);
+  const loader = featureSource.slice(start, end);
+  assert.match(loader, /validateWalletListResponse\(data\)/);
+  assert.match(loader, /setWallets\(nextWallets\)/);
+  assert.match(loader, /setWalletId\(activeId\)/);
+  assert.doesNotMatch(loader, /Array\.isArray\(data\.wallets\) \? data\.wallets : \[\]/);
 });
