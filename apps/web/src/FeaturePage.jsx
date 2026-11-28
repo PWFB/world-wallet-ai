@@ -231,6 +231,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
   const [verificationBusy, setVerificationBusy] = useState("");
   const balanceRequestGeneration = useRef(0);
   const walletLoadGeneration = useRef(0);
+  const walletSwitchGeneration = useRef(0);
   const walletLoadContextRef = useRef("");
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [discoveredWallets, setDiscoveredWallets] = useState([]);
@@ -246,18 +247,20 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         setWalletAddresses([]);
         setAddressesLoadedForWallet("");
       }
-      return;
+      return true;
     }
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(id) + "/addresses", { headers: await walletAuthHeaders(accessToken) });
       const data = await response.json();
-      if (generation !== walletLoadGeneration.current) return;
+      if (generation !== walletLoadGeneration.current) return false;
       setWalletAddresses(response.ok ? (data.addresses || []) : []);
       setAddressesLoadedForWallet(response.ok ? id : "");
+      return response.ok;
     } catch {
-      if (generation !== walletLoadGeneration.current) return;
+      if (generation !== walletLoadGeneration.current) return false;
       setWalletAddresses([]);
       setAddressesLoadedForWallet("");
+      return false;
     }
   };
 
@@ -277,20 +280,23 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/wallets", { headers: await walletAuthHeaders(accessToken) });
       const data = await response.json();
-      if (generation !== walletLoadGeneration.current) return;
+      if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
       if (!response.ok) throw new Error(data.detail || "Unable to load wallets.");
       const nextWallets = Array.isArray(data.wallets) ? data.wallets : [];
       setWallets(nextWallets);
       const activeId = data.active_wallet_id || nextWallets.find(w => w.active)?.id || "";
       setWalletId(activeId);
-      await loadAddresses(activeId, generation);
+      const addressesLoaded = await loadAddresses(activeId, generation);
+      if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
+      return { loaded: true, stale: false, addressesLoaded, activeWalletId: activeId };
     } catch (error) {
-      if (generation !== walletLoadGeneration.current) return;
+      if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
       setWallets([]);
       setWalletId("");
       setWalletAddresses([]);
       setAddressesLoadedForWallet("");
       setMessage(error.message || "Unable to load wallets.");
+      return { loaded: false, stale: false, addressesLoaded: false, error: error.message || "Unable to load wallets." };
     } finally {
       if (generation === walletLoadGeneration.current) setBusy(false);
     }
@@ -301,6 +307,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     return () => {
       walletLoadGeneration.current += 1;
       balanceRequestGeneration.current += 1;
+      walletSwitchGeneration.current += 1;
     };
   }, [accessToken, accountUserId]);
 
@@ -371,41 +378,71 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         }
       }
       if (!cancelled) {
-        try { await refreshActiveWallet(); } catch (error) { setMessage("Addresses are saved; wallet refresh can be retried: " + (error?.message || "unavailable")); }
+        try {
+          await refreshActiveWallet(() => !cancelled);
+        } catch (error) {
+          if (!cancelled) setMessage("Addresses are saved; wallet refresh can be retried: " + (error?.message || "unavailable"));
+        }
       }
     })();
     return () => { cancelled = true; };
   }, [walletId, addressesLoadedForWallet, walletAddresses, accessToken, apiBaseUrl]);
-  const refreshActiveWallet = async () => {
+  const refreshActiveWallet = async (shouldApply = () => true) => {
     const response = await fetch(apiBaseUrl + "/api/v1/wallet/refresh", { method: "POST", headers: await walletAuthHeaders(accessToken) });
     const data = await response.json();
+    if (!shouldApply()) return false;
     if (!response.ok) throw new Error(data.detail || "Wallet refresh failed.");
     onWalletUpdated?.({ wallet: data.wallet, assets: data.assets || [], updates: data.updates || [] });
     onTransactionsUpdated?.(data.transactions || []);
+    return true;
   };
 
   const createWallet = async () => {
     const name = walletName.trim();
     if (!name) return setMessage("Enter a wallet name.");
+    const operationGeneration = ++walletSwitchGeneration.current;
+    const isCurrentOperation = () => operationGeneration === walletSwitchGeneration.current;
     setBusy(true); setMessage("");
+    let created = false;
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/wallets", {
         method: "POST",
         headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
         body: JSON.stringify({ name }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (!isCurrentOperation()) return;
       if (!response.ok) throw new Error(data.detail || "Unable to create wallet.");
+      created = true;
       setWalletName("");
-      await loadWallets();
-      await refreshActiveWallet();
-      setMessage("Wallet created. Add its public blockchain addresses to connect live data.");
-    } catch (error) { setMessage(error.message || "Unable to create wallet."); }
-    finally { setBusy(false); }
+      const reloadResult = await loadWallets();
+      if (!isCurrentOperation()) return;
+      if (!reloadResult?.loaded) {
+        setMessage("Wallet was created on the server, but the wallet list could not be reloaded. Retry Wallets refresh before continuing.");
+        return;
+      }
+      let refreshWarning = "";
+      try {
+        await refreshActiveWallet(isCurrentOperation);
+      } catch (error) {
+        if (!isCurrentOperation()) return;
+        refreshWarning = " Live balance refresh is unavailable: " + (error?.message || "retry refresh from the selected wallet.");
+      }
+      if (!isCurrentOperation()) return;
+      setMessage("Wallet created. Add its public blockchain addresses to connect live data." + refreshWarning);
+    } catch (error) {
+      if (isCurrentOperation()) setMessage(created
+        ? "Wallet was created, but a follow-up refresh failed: " + (error.message || "retry refresh from Wallets.")
+        : (error.message || "Unable to create wallet."));
+    } finally {
+      if (isCurrentOperation()) setBusy(false);
+    }
   };
 
   const switchWallet = async id => {
     if (!id) return;
+    const switchGeneration = ++walletSwitchGeneration.current;
+    const isCurrentSwitch = () => switchGeneration === walletSwitchGeneration.current;
     // Invalidate all in-flight address attach/verification/list work before the
     // selected wallet changes. Old async completions must not overwrite this view.
     walletLoadGeneration.current += 1;
@@ -413,21 +450,67 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     setAddressBalances({});
     setVerificationBusy("");
     setBusy(true); setMessage("");
+    let refreshWarning = "";
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/wallets/active", {
         method: "POST",
         headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
         body: JSON.stringify({ wallet_id: id }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (!isCurrentSwitch()) return;
       if (!response.ok) throw new Error(data.detail || "Unable to switch wallet.");
-      // Refresh the canonical wallet list after activation; loadWallets also loads
-      // the active wallet's addresses, so avoid a duplicate address request here.
-      await refreshActiveWallet();
-      await loadWallets();
-      setMessage("Wallet switched. Live balances now belong to the selected wallet.");
-    } catch (error) { setMessage(error.message || "Unable to switch wallet."); }
-    finally { setBusy(false); }
+
+      // Activation is the authoritative operation. A separate RPC refresh failure
+      // must not leave the previous wallet selected in the client.
+      try {
+        const refreshResponse = await fetch(apiBaseUrl + "/api/v1/wallet/refresh", {
+          method: "POST",
+          headers: await walletAuthHeaders(accessToken),
+        });
+        const refreshData = await refreshResponse.json().catch(() => ({}));
+        if (!isCurrentSwitch()) return;
+        if (!refreshResponse.ok) {
+          refreshWarning = " Live balance refresh is unavailable: " + (refreshData.detail || "retry refresh from the selected wallet.");
+        } else {
+          onWalletUpdated?.({ wallet: refreshData.wallet, assets: refreshData.assets || [], updates: refreshData.updates || [] });
+          onTransactionsUpdated?.(refreshData.transactions || []);
+          const warnings = Array.isArray(refreshData.warnings) ? refreshData.warnings : [];
+          if (warnings.length) refreshWarning = " Live refresh completed with warnings: " + warnings.join(" • ");
+        }
+      } catch (error) {
+        if (!isCurrentSwitch()) return;
+        refreshWarning = " Live balance refresh failed: " + (error?.message || "retry refresh from the selected wallet.");
+      }
+
+      // Always read the server's canonical active_wallet_id and the selected
+      // wallet's saved addresses after a successful activation, even if RPC is down.
+      if (!isCurrentSwitch()) return;
+      const reloadResult = await loadWallets();
+      if (!isCurrentSwitch()) return;
+      if (!reloadResult?.loaded) {
+        setMessage("The server accepted the wallet switch, but the active wallet list could not be reloaded. Retry the Wallets refresh before continuing.");
+      } else if (!reloadResult.addressesLoaded) {
+        setMessage("Wallet switched and the active profile is confirmed, but its saved addresses could not be loaded. Retry the address refresh." + refreshWarning);
+      } else {
+        setMessage("Wallet switched. The selected wallet is active." + refreshWarning);
+      }
+    } catch (error) {
+      if (!isCurrentSwitch()) return;
+      // A network error can happen after the server commits the activation.
+      // Re-read the canonical active wallet before telling the user it failed.
+      const recoveryResult = await loadWallets();
+      if (!isCurrentSwitch()) return;
+      if (!recoveryResult?.loaded) {
+        setMessage("The wallet switch outcome could not be confirmed because the active wallet list is unavailable. Refresh Wallets before continuing.");
+      } else if (String(recoveryResult.activeWalletId || "") === String(id)) {
+        setMessage("The requested wallet is active on the server, although the switch response was interrupted. Live balances may need a separate refresh.");
+      } else {
+        setMessage(error.message || "Unable to switch wallet. The server's previously active wallet remains selected.");
+      }
+    } finally {
+      if (isCurrentSwitch()) setBusy(false);
+    }
   };
 
   const addAddress = async () => {
@@ -1216,7 +1299,21 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       <button className="secondary" onClick={loadWallets} disabled={busy}>{busy ? "Working…" : "↻ Refresh"}</button>
     </div>
     {message && <div className={/unable|invalid|failed|enter|select/i.test(message) ? "feature-error" : "feature-success"}>{message}</div>}
-    <WalletVault key={accountUserId || "anonymous"} accessToken={accessToken} apiBaseUrl={apiBaseUrl} userId={accountUserId} allowedServerWalletIds={wallets.map(item => item.id)} serverWalletNumberById={Object.fromEntries(wallets.map(item => [item.id, item.wallet_number || ""]))} activeWalletId={walletId} onWalletSelected={switchWallet} onWalletCreated={async () => { await loadWallets(); await refreshActiveWallet(); }} />
+    <WalletVault key={accountUserId || "anonymous"} accessToken={accessToken} apiBaseUrl={apiBaseUrl} userId={accountUserId} allowedServerWalletIds={wallets.map(item => item.id)} serverWalletNumberById={Object.fromEntries(wallets.map(item => [item.id, item.wallet_number || ""]))} activeWalletId={walletId} onWalletSelected={switchWallet} onWalletCreated={async () => {
+      const operationGeneration = walletSwitchGeneration.current;
+      const isCurrentOperation = () => operationGeneration === walletSwitchGeneration.current;
+      const reloadResult = await loadWallets();
+      if (!isCurrentOperation()) return;
+      if (!reloadResult?.loaded) {
+        setMessage("Wallet data was saved, but the account wallet list could not be reloaded. Retry Wallets refresh.");
+        return;
+      }
+      try {
+        await refreshActiveWallet(isCurrentOperation);
+      } catch (error) {
+        if (isCurrentOperation()) setMessage("Wallet data was saved. Live balance refresh is unavailable: " + (error?.message || "retry refresh from Wallets."));
+      }
+    }} />
     <div className="feature-grid">
       <article className="panel action-panel">
         <p className="feature-kicker">WALLET STRUCTURE</p>

@@ -487,9 +487,16 @@ test("switching Wallets invalidates prior balance data and reloads the server-se
   assert.match(switchSource, /POST/);
   assert.match(switchSource, /\/api\/v1\/wallets\/active/);
   assert.match(switchSource, /JSON\.stringify\(\{ wallet_id: id \}\)/);
-  assert.ok(switchSource.indexOf("await refreshActiveWallet()") < switchSource.indexOf("await loadWallets()"),
-    "switch must refresh the canonical wallet and then reload its saved addresses");
-  assert.match(switchSource, /Wallet switched\. Live balances now belong to the selected wallet/);
+  assert.ok(switchSource.indexOf("const refreshResponse = await fetch") < switchSource.indexOf("await loadWallets()"),
+    "switch must attempt live refresh before reloading the canonical wallet list");
+  assert.match(switchSource, /if \(!refreshResponse\.ok\) \{[\s\S]*?refreshWarning =/);
+  assert.match(switchSource, /Live balance refresh failed/);
+  assert.match(switchSource, /Always read the server's canonical active_wallet_id/);
+  assert.match(switchSource, /await loadWallets\(\)/);
+  assert.match(switchSource, /Wallet switched\. The selected wallet is active\./);
+  assert.match(switchSource, /const recoveryResult = await loadWallets\(\)/);
+  assert.match(switchSource, /recoveryResult\.activeWalletId/);
+  assert.match(switchSource, /The requested wallet is active on the server, although the switch response was interrupted/);
 });
 
 
@@ -518,4 +525,80 @@ test("Wallets invalidates in-flight address actions when the active wallet chang
   assert.match(verifyFlow, /if \(isCurrentOperation\(\)\) setVerificationBusy\(""\)/);
   assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return;\s*const verifyResponse = await fetch/);
   assert.match(verifyFlow, /if \(!isCurrentOperation\(\)\) return;[\s\S]*?setWalletAddresses\(refreshedAddresses\)/);
+});
+
+
+test("Wallet switch reloads the server-selected wallet even when live refresh fails", () => {
+  const start = featureSource.indexOf("const switchWallet = async id =>");
+  const end = featureSource.indexOf("const addAddress = async", start);
+  const source = featureSource.slice(start, end);
+  const refreshStart = source.indexOf("const refreshResponse = await fetch");
+  const refreshCatch = source.indexOf("} catch (error) {", refreshStart);
+  const canonicalReload = source.indexOf("await loadWallets()", refreshCatch);
+  assert.ok(refreshStart >= 0 && refreshCatch > refreshStart, "refresh must have an isolated failure handler");
+  assert.ok(canonicalReload > refreshCatch, "canonical wallet reload must follow the refresh failure handler");
+  assert.match(featureSource, /const walletSwitchGeneration = useRef\(0\)/);
+  assert.match(source, /const switchGeneration = \+\+walletSwitchGeneration\.current/);
+  assert.match(source, /if \(!isCurrentSwitch\(\)\) return/);
+  assert.match(source, /if \(isCurrentSwitch\(\)\) setBusy\(false\)/);
+});
+
+
+test("Wallet reload exposes list and address-load outcomes without converting failures into success", () => {
+  const addressStart = featureSource.indexOf("const loadAddresses = async");
+  const walletStart = featureSource.indexOf("const loadWallets = async", addressStart);
+  const effectStart = featureSource.indexOf("useEffect(() => {", walletStart);
+  const addressLoader = featureSource.slice(addressStart, walletStart);
+  const walletLoader = featureSource.slice(walletStart, effectStart);
+  assert.match(addressLoader, /return response\.ok/);
+  assert.match(addressLoader, /return false/);
+  assert.ok(walletLoader.includes("return { loaded: true, stale: false, addressesLoaded, activeWalletId: activeId }"));
+  assert.ok(walletLoader.includes("return { loaded: false, stale: false, addressesLoaded: false"));
+  assert.match(walletLoader, /stale: true/);
+
+  const switchStart = featureSource.indexOf("const switchWallet = async id =>");
+  const switchEnd = featureSource.indexOf("const addAddress = async", switchStart);
+  const switchFlow = featureSource.slice(switchStart, switchEnd);
+  assert.match(switchFlow, /const reloadResult = await loadWallets\(\)/);
+  assert.match(switchFlow, /if \(!reloadResult\?\.loaded\)/);
+  assert.match(switchFlow, /if \(!reloadResult\.addressesLoaded\)/);
+  assert.match(switchFlow, /The server accepted the wallet switch, but the active wallet list could not be reloaded/);
+});
+
+
+test("wallet refresh results are applied only while their owning wallet view is current", () => {
+  const refreshStart = featureSource.indexOf("const refreshActiveWallet = async");
+  const createStart = featureSource.indexOf("const createWallet = async", refreshStart);
+  const refreshFlow = featureSource.slice(refreshStart, createStart);
+  assert.match(refreshFlow, /if \(!shouldApply\(\)\) return false/);
+  assert.ok(refreshFlow.indexOf("if (!shouldApply()) return false") < refreshFlow.indexOf("onWalletUpdated?."));
+  assert.match(featureSource, /refreshActiveWallet\(\(\) => !cancelled\)/);
+
+  const createEnd = featureSource.indexOf("const switchWallet = async id =>", createStart);
+  const createFlow = featureSource.slice(createStart, createEnd);
+  assert.match(createFlow, /const operationGeneration = \+\+walletSwitchGeneration\.current/);
+  assert.match(createFlow, /const reloadResult = await loadWallets\(\)/);
+  assert.match(createFlow, /if \(!reloadResult\?\.loaded\)/);
+  assert.match(createFlow, /refreshActiveWallet\(isCurrentOperation\)/);
+  assert.match(createFlow, /Wallet was created on the server, but the wallet list could not be reloaded/);
+});
+
+test("WalletVault import stays local until an explicit attach action sends only public addresses and signatures", () => {
+  const importStart = walletVaultSource.indexOf("async function importWalletBackupContent");
+  const importEnd = walletVaultSource.indexOf("async function handleLocalBackupFile", importStart);
+  const importFlow = walletVaultSource.slice(importStart, importEnd);
+  assert.ok(importStart >= 0 && importEnd > importStart);
+  assert.match(importFlow, /persistVault\(\[\.\.\.importedEntries, \.\.\.entries\]\)/);
+  assert.match(importFlow, /Nothing was sent to the World Wallet AI backend/);
+  assert.doesNotMatch(importFlow, /fetch\(/);
+
+  const attachStart = walletVaultSource.indexOf("async function attachSelectedWalletToAccount");
+  const verifyStart = walletVaultSource.indexOf("async function verifySelectedWalletAddresses", attachStart);
+  const attachFlow = walletVaultSource.slice(attachStart, verifyStart);
+  assert.match(attachFlow, /Unlock this imported wallet with its vault password/);
+  assert.match(attachFlow, /window\.confirm\(/);
+  assert.match(attachFlow, /JSON\.stringify\(\{ network: addressNetwork, address: addressValue, label:/);
+  assert.match(attachFlow, /JSON\.stringify\(\{ challenge_id: challenge\.challenge_id, signature:/);
+  assert.doesNotMatch(attachFlow, /JSON\.stringify\(\{[^}]*mnemonic/);
+  assert.doesNotMatch(attachFlow, /JSON\.stringify\(\{[^}]*privateKey/);
 });
