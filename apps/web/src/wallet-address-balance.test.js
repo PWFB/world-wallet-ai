@@ -5,7 +5,7 @@ import { validateWalletAddressBalanceResponse } from "./wallet-address-balance.j
 const expected = {
   walletId: "wallet_123",
   network: "ethereum",
-  address: "0x1111111111111111111111111111111111111111",
+  address: "0xAa11111111111111111111111111111111111111",
   ownershipVerified: true,
 };
 
