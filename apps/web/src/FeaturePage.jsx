@@ -3778,7 +3778,6 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
   }
 
   if (active === "Staking" || active === "NFTs") {
-    const featureName = active === "Staking" ? "staking" : "NFT";
     return <section className="content feature-content">
       <div className="page-heading">
         <div><p className="eyebrow">ASSET MANAGEMENT</p><h1>{active}</h1><p className="muted">This feature is not enabled for this wallet yet.</p></div>
