@@ -802,3 +802,12 @@ test("WalletManager rejects malformed wallet lists instead of treating them as a
   assert.match(loader, /setWalletId\(activeId\)/);
   assert.doesNotMatch(loader, /Array\.isArray\(data\.wallets\) \? data\.wallets : \[\]/);
 });
+
+test("wallet creation validates the canonical server wallet before linking local recovery material", () => {
+  const helper = readFileSync(new URL("./wallet-create-response.js", import.meta.url), "utf8");
+  assert.match(walletVaultSource, /validateWalletCreateResponse\(profile, localEntry\.name\)/);
+  assert.match(walletVaultSource, /const serverWalletId = createdWallet\.id/);
+  assert.match(walletVaultSource, /const serverWalletNumber = createdWallet\.walletNumber/);
+  assert.match(helper, /wallet\.active !== true/);
+  assert.match(helper, /\\d\{11\}/);
+});
