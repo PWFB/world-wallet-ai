@@ -614,6 +614,7 @@ test("Wallets derives Polygon from the EVM key, attaches it, verifies ownership,
   assert.match(featureSource, /\["ethereum", "sepolia", "bnb", "polygon"\]\.includes\(a\.network\)/);
   assert.match(featureSource, /verified read-only balance; Polygon transfers disabled/);
   assert.match(walletVaultSource, /\["polygon", "evm", "m\/44'\/60'\/0'\/0\/0"\]/);
+  assert.match(walletVaultSource, /\["polygon", addresses\.polygon, "evm", "m\/44'\/60'\/0'\/0\/0"\]/);
   assert.match(walletVaultSource, /!recoveryPhrase && !\["ethereum", "bnb", "polygon"\]\.includes\(proofNetwork\)/);
   assert.match(walletVaultSource, /!recoveryPhrase && !\["ethereum", "bnb", "polygon"\]\.includes\(networkName\)/);
 });
