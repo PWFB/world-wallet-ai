@@ -3777,7 +3777,27 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     </section>;
   }
 
-  if (active === "Staking" || active === "NFTs") return <section className="content feature-content"><div className="page-heading"><div><p className="eyebrow">ASSET MANAGEMENT</p><h1>{active}</h1><p className="muted">Manage your digital assets.</p></div><button className="secondary" onClick={()=>setActive("Dashboard")}>← Dashboard</button></div><div className="balance-grid feature-balance"><article className="hero-card"><div className="card-top"><span>AVAILABLE BALANCE</span></div><div className="hero-balance">{wallet.valuation_complete === false || wallet.available_balance_usd == null ? "Valuation unavailable" : money(wallet.available_balance_usd)} <small>USD</small></div></article><article className="stat-card"><span>Portfolio performance</span><strong>Not calculated</strong><small className="neutral">Profit and 24h portfolio change are unavailable until reliable cost-basis and valuation history are connected.</small></article></div><article className="panel assets-panel"><div className="panel-head"><div><h2>{active} assets</h2><span>Current wallet holdings</span></div></div><div className="asset-list">{assets.map(a=><div className="asset-row" key={a.symbol}><AssetIcon symbol={a.symbol} fallback={a.icon || "•"} /><div className="asset-name"><b>{a.symbol}</b><small>{a.name}</small></div><div className="asset-balance"><b>{number(a.balance)}</b><small>{a.price_available === false || a.value_usd == null ? "Price unavailable" : money(a.value_usd)}</small></div><small className="neutral">24h change unavailable</small></div>)}</div></article></section>;
+  if (active === "Staking" || active === "NFTs") {
+    return <section className="content feature-content">
+      <div className="page-heading">
+        <div><p className="eyebrow">ASSET MANAGEMENT</p><h1>{active}</h1><p className="muted">This feature is not enabled for this wallet yet.</p></div>
+        <button className="secondary" onClick={() => setActive("Dashboard")}>← Dashboard</button>
+      </div>
+      <article className="panel action-panel">
+        <div className="wallet-network-check is-warning" role="status">
+          <span>!</span>
+          <div>
+            <b>{active} is currently unavailable</b>
+            <small>{active === "Staking"
+              ? "No verified staking provider, supported pool, reward calculation, or withdrawal workflow is connected. No assets are staked and no rewards are being reported."
+              : "No verified NFT ownership indexer or collection metadata source is connected. This page will not display ordinary token balances as NFTs."}</small>
+          </div>
+        </div>
+        <p className="muted">Your wallet balances and transaction history are unchanged. Do not send assets to a staking or NFT address based on this page.</p>
+        <button className="primary" onClick={() => setActive("Portfolio")}>View verified portfolio →</button>
+      </article>
+    </section>;
+  }
 
   if (active === "Verify Contract") {
     const verify=async()=>{setToolBusy(true);setMessage("");try{const r=await fetch(apiBaseUrl+"/api/v1/contracts/verify",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+accessToken},body:JSON.stringify({address:destination.trim(),network})});const d=await r.json();if(!r.ok)throw new Error(d.detail||"Contract check failed.");setMessage(d.contract?"Contract bytecode detected on "+d.network+". Etherscan source code verification: "+(d.source_verified?"VERIFIED":"not verified")+(d.explorer_source?.contract_name?" · "+d.explorer_source.contract_name:"")+(d.explorer_source?.status==="unavailable"?" · explorer lookup unavailable":d.explorer_source?.status==="not_configured"?" · Etherscan key not configured":"")+". "+(d.note||""):"No contract bytecode detected on "+d.network+". "+(d.note||""));}catch(e){setMessage(e.message||"Contract check failed.");}finally{setToolBusy(false);}};

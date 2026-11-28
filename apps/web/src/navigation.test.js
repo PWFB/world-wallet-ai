@@ -85,6 +85,17 @@ test("dashboard More opens the Root shortcut hub instead of duplicating the side
   assert.match(appSource, /mobile-root-menu/);
 });
 
+test("Staking and NFTs stay explicitly unavailable until their providers are verified", () => {
+  const start = featureSource.indexOf('if (active === "Staking" || active === "NFTs")');
+  const end = featureSource.indexOf('if (active === "Verify Contract")', start);
+  const section = featureSource.slice(start, end);
+  assert.match(section, /This feature is not enabled for this wallet yet/);
+  assert.match(section, /No assets are staked and no rewards are being reported/);
+  assert.match(section, /ordinary token balances as NFTs/);
+  assert.doesNotMatch(section, /assets\.map\(/);
+  assert.doesNotMatch(section, /className="primary[^"]*"[^>]*>\s*(?:Stake|Withdraw|Claim)\b/i);
+});
+
 test("the formerly incomplete profile, support, NFT, and staking destinations have dedicated screens", () => {
   for (const page of ["Profile", "Support Center", "NFTs", "Staking"]) {
     assert.ok(featureSource.includes('active === "' + page + '"'), "missing dedicated page: " + page);
