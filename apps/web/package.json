@@ -11,7 +11,7 @@
     "cap:add:android": "cap add android",
     "cap:sync": "npm run build && cap sync android",
     "cap:open:android": "cap open android",
-    "test:wallet-safety": "node --test src/wallet-safety.test.js src/wallet-addresses.test.js src/verified-balances.test.js src/wallet-address-balance.test.js src/portfolio-refresh-response.test.js src/wallet-transfer-validation.test.js src/wallet-list-response.test.js src/wallet-vault-storage.test.js",
+    "test:wallet-safety": "node --test src/wallet-safety.test.js src/wallet-addresses.test.js src/verified-balances.test.js src/wallet-address-balance.test.js src/portfolio-refresh-response.test.js src/wallet-transfer-validation.test.js src/wallet-list-response.test.js src/wallet-vault-storage.test.js src/wallet-create-response.test.js",
     "test:navigation": "node --test src/navigation.test.js src/eip6963-wallets.test.js src/walletconnect-evm.test.js src/token-audit-pagination.test.js",
     "test:wallet-backups": "node --test src/google-drive-wallet-backup.test.js",
     "test:wallet-signatures": "node --test src/wallet-signatures.test.js",
