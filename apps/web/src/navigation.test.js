@@ -7,6 +7,7 @@ const appCssSource = readFileSync(new URL("./App.css", import.meta.url), "utf8")
 const featureSource = readFileSync(new URL("./FeaturePage.jsx", import.meta.url), "utf8");
 const walletVaultSource = readFileSync(new URL("./WalletVault.jsx", import.meta.url), "utf8");
 const walletAddressesSource = readFileSync(new URL("./wallet-addresses.js", import.meta.url), "utf8");
+const walletAddressBalanceSource = readFileSync(new URL("./wallet-address-balance.js", import.meta.url), "utf8");
 const walletAddressTestsSource = readFileSync(new URL("./wallet-addresses.test.js", import.meta.url), "utf8");
 const balmzAiSource = readFileSync(new URL("./BalmzAI.jsx", import.meta.url), "utf8");
 const returnCenterSource = readFileSync(new URL("./MainnetReturnCenter.jsx", import.meta.url), "utf8");
@@ -456,8 +457,12 @@ test("Wallets address balance refresh is bounded and leaves timed-out data unava
   const end = featureSource.indexOf("const discoverWallets = async", start);
   const refresh = featureSource.slice(start, end);
   assert.match(refresh, /fetchWalletAddressBalanceWithTimeout/);
-  assert.ok(refresh.includes("Number.isFinite(parsedBalance)"));
-  assert.match(refresh, /Balance remains unavailable; no zero balance was assumed/);
+  assert.match(refresh, /validateWalletAddressBalanceResponse/);
+  assert.match(walletAddressBalanceSource, /Number\.isFinite\(balance\)/);
+  assert.match(walletAddressBalanceSource, /Balance remains unavailable; no zero balance was assumed/);
+  assert.match(walletAddressBalanceSource, /data\.wallet_id !== walletId/);
+  assert.match(walletAddressBalanceSource, /data\.network !== network/);
+  assert.match(walletAddressBalanceSource, /data\.ownership_verified !== expectedVerified/);
   assert.ok(refresh.includes("loading: false, error: error.message"));
 });
 

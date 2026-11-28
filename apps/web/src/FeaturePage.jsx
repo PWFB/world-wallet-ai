@@ -5,6 +5,7 @@ import { isTestnetNetwork } from "./network-selection.js";
 import { discoverEip6963Providers, networkForEvmChain, withProviderTimeout } from "./eip6963-wallets.js";
 import { collectWalletConnectAccounts, mergeWalletConnectConnections } from "./walletconnect-evm.js";
 import { formatTokenAmountExact } from "./token-amount.js";
+import { validateWalletAddressBalanceResponse } from "./wallet-address-balance.js";
 import { signPreparedSolanaDelivery } from "./solana-delivery-wallet.js";
 
 const WalletVault = lazy(() => import("./WalletVault.jsx"));
@@ -944,15 +945,14 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         headers: await walletAuthHeaders(accessToken),
       });
       if (!response.ok) throw new Error(data.detail || "Unable to check this address balance.");
-      const rawBalance = data?.balance;
-      const parsedBalance = typeof rawBalance === "number" || (typeof rawBalance === "string" && rawBalance.trim() !== "")
-        ? Number(rawBalance)
-        : NaN;
-      if (!Number.isFinite(parsedBalance) || parsedBalance < 0 || typeof data?.asset !== "string" || !data.asset.trim()) {
-        throw new Error("The balance provider returned incomplete or invalid data. Balance remains unavailable; no zero balance was assumed.");
-      }
+      const validated = validateWalletAddressBalanceResponse(data, {
+        walletId: requestedWalletId,
+        network: item.network,
+        address: item.address,
+        ownershipVerified: item.ownership_verified === true,
+      });
       if (requestGeneration !== balanceRequestGeneration.current) return;
-      setAddressBalances(previous => ({ ...previous, [key]: { loading: false, balance: parsedBalance, asset: data.asset, syncedAt: data.synced_at, error: "" } }));
+      setAddressBalances(previous => ({ ...previous, [key]: { loading: false, balance: validated.balance, asset: validated.asset, syncedAt: validated.syncedAt, ownershipVerified: validated.ownershipVerified, spendEligible: validated.spendEligible, error: "" } }));
     } catch (error) {
       if (requestGeneration !== balanceRequestGeneration.current) return;
       setAddressBalances(previous => ({ ...previous, [key]: { ...(previous[key] || {}), loading: false, error: error.message || "Balance check failed." } }));
