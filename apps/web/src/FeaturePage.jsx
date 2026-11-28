@@ -673,9 +673,9 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         throw new Error(providerHint + " No recovery phrase or private key is needed.");
       }
 
-      const expectedChainHex = { ethereum: "0x1", bnb: "0x38", sepolia: "0xaa36a7" }[item.network];
+      const expectedChainHex = { ethereum: "0x1", bnb: "0x38", polygon: "0x89", sepolia: "0xaa36a7" }[item.network];
       const networkLabel = item.network === "ethereum" ? "Ethereum Mainnet"
-        : item.network === "bnb" ? "BNB Chain Mainnet" : "Ethereum Sepolia";
+        : item.network === "bnb" ? "BNB Chain Mainnet" : item.network === "polygon" ? "Polygon PoS Mainnet" : "Ethereum Sepolia";
       const readChainId = async candidate => {
         const value = await candidate.request({ method: "eth_chainId" });
         const valueText = String(value || "");
@@ -1218,11 +1218,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
           {visibleAddresses.length ? visibleAddresses.map(a => {
             const key = a.network + ":" + a.address;
             const balance = addressBalances[key];
-            const networkLabel = ({ ethereum: "Ethereum Mainnet", sepolia: "Ethereum Sepolia (testnet)", bnb: "BNB Chain", bitcoin: "Bitcoin", solana_mainnet: "Solana Mainnet", solana_devnet: "Solana Devnet (testnet)" })[a.network] || a.network.toUpperCase();
+            const networkLabel = ({ ethereum: "Ethereum Mainnet", sepolia: "Ethereum Sepolia (testnet)", bnb: "BNB Chain", polygon: "Polygon PoS Mainnet", bitcoin: "Bitcoin", solana_mainnet: "Solana Mainnet", solana_devnet: "Solana Devnet (testnet)" })[a.network] || a.network.toUpperCase();
             return <div className="tool-row" key={key}>
               <div>
                 <b>{networkLabel}</b>
-                <small>{a.label}{a.local ? " • Local vault" : ""}{["ethereum", "sepolia", "bnb"].includes(a.network) ? (a.ownership_verified ? " • Ownership verified" : " • Not ownership-verified") : ""}</small>
+                <small>{a.label}{a.local ? " • Local vault" : ""}{["ethereum", "sepolia", "bnb", "polygon"].includes(a.network) ? (a.ownership_verified ? " • Ownership verified" : " • Not ownership-verified") : ""}</small>
                 {balance?.balance !== undefined && <small>
                   {Number(balance.balance).toLocaleString("en-US", { maximumFractionDigits: 8 })} {balance.asset}
                   {a.ownership_verified ? " · verified wallet balance" : " · public read-only preview; verify to spend"}
