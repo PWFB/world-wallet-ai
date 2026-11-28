@@ -4,6 +4,7 @@ import { createWalletBackupPayload, isWalletBackupFile, parseWalletBackupContent
 import { getNeonAccessToken } from "./auth-client.js";
 import { createWalletNumber, decryptMnemonic, deriveWalletAddresses, encryptMnemonic, signSolanaMessage } from "./wallet-addresses.js";
 import { filterLocalWalletVaultForAccount } from "./wallet-vault-storage.js";
+import { validateWalletCreateResponse } from "./wallet-create-response.js";
 import { verifyEip1271Signature, verifyEvmMessageSignature, verifyEvmTypedDataSignature } from "./wallet-signatures.js";
 import { encodeOkxWalletCoreSelfExecution, isExpectedOkxWalletCoreDelegation, OKX_WALLETCORE_IMPLEMENTATION } from "./okx-walletcore.js";
 
@@ -676,9 +677,9 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
         });
         const profile = await profileResponse.json().catch(() => ({}));
         if (!profileResponse.ok) throw new Error(profile.detail || "Wallet profile request failed.");
-        const serverWalletId = profile.wallet?.id;
-        if (!serverWalletId) throw new Error("The API did not return a wallet ID.");
-        const serverWalletNumber = String(profile.wallet?.wallet_number || walletNumber);
+        const createdWallet = validateWalletCreateResponse(profile, localEntry.name);
+        const serverWalletId = createdWallet.id;
+        const serverWalletNumber = createdWallet.walletNumber;
         const linkedEntry = { ...localEntry, walletId: serverWalletId, serverWalletId, walletNumber: serverWalletNumber };
         const attachmentFailures = [];
         for (const [addressNetwork, addressValue] of Object.entries(addresses)) {
