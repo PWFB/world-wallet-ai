@@ -22,8 +22,8 @@ test("imported wallet attachment validates each saved public address against the
   const attachFlow = walletVaultSource.slice(start, end);
   assert.match(attachFlow, /validateWalletAddressAttachResponse\(addressData, serverWalletId, addressNetwork, addressValue\)/);
   assert.match(walletAddressAttachSource, /data\.wallet_id/);
-  assert.match(walletAddressAttachSource, /data\.address\?\.network/);
-  assert.match(walletAddressAttachSource, /data\.address\?\.address/);
+  assert.match(walletAddressAttachSource, /data\.address\.network/);
+  assert.match(walletAddressAttachSource, /data\.address\.address/);
 });
 
 test("transaction explorer links normalize whitespace and hyphenated network names correctly", () => {
