@@ -2008,7 +2008,7 @@ def valid_bitcoin_address(address: str) -> bool:
 
 def valid_destination_for_network(address: str, network: str) -> bool:
     value = address.strip()
-    if network in {"ethereum", "bnb", "polygon"}:
+    if network in {"ethereum", "bnb"}:
         return valid_evm_address(value)
     if network == "bitcoin":
         return valid_bitcoin_address(value)
