@@ -73,6 +73,27 @@ class WalletAddressChallengeTests(unittest.TestCase):
         self.assertIn("does not authorize a transaction", result["message"])
         self.assertTrue(any(sql.startswith("insert into wallet_address_challenges") for sql in connection.statements))
 
+
+    def test_polygon_ownership_challenge_is_chain_scoped_and_case_insensitive(self):
+        request = main.WalletAddressChallengeRequest(
+            network="polygon",
+            address="0x1111111111111111111111111111111111111111",
+        )
+        connection = Connection(owner=True, attached=True)
+        with (
+            patch.object(main, "db", return_value=Database(connection)),
+            patch.object(main, "valid_evm_address", return_value=True),
+        ):
+            result = main.create_wallet_address_challenge("wallet_test", request, self.user)
+
+        self.assertIn("Network: polygon", result["message"])
+        lookup = next(
+            (sql, params) for sql, params in zip(connection.statements, connection.params)
+            if sql.startswith("select 1 from wallet_addresses")
+        )
+        self.assertIn("lower(address)=lower(%s)", lookup[0])
+        self.assertEqual(lookup[1], ("wallet_test", "polygon", request.address))
+
     def test_foreign_wallet_cannot_issue_address_challenge(self):
         from fastapi import HTTPException
 
