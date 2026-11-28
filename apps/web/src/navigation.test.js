@@ -552,7 +552,7 @@ test("Wallet reload exposes list and address-load outcomes without converting fa
   const walletLoader = featureSource.slice(walletStart, effectStart);
   assert.match(addressLoader, /return response\.ok/);
   assert.match(addressLoader, /return false/);
-  assert.ok(walletLoader.includes("return { loaded: true, stale: false, addressesLoaded }"));
+  assert.ok(walletLoader.includes("return { loaded: true, stale: false, addressesLoaded, activeWalletId: activeId }"));
   assert.ok(walletLoader.includes("return { loaded: false, stale: false, addressesLoaded: false"));
   assert.match(walletLoader, /stale: true/);
 
