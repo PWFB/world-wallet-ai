@@ -3539,7 +3539,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
   };
 
   if (active === "Portfolio") {
-    const mainnetNetworks = ["bitcoin", "ethereum", "bnb", "solana_mainnet"];
+    const mainnetNetworks = ["bitcoin", "ethereum", "bnb", "polygon", "solana_mainnet"];
     const testnetNetworks = ["sepolia", "solana_devnet", "solana-devnet"];
     const testnetSymbols = ["BALMZ-SEP", "BALMZ-SOL-DEVNET", "SOL-DEVNET"];
     const mainnetAssets = assets.filter(item => mainnetNetworks.includes(String(item.network || "").toLowerCase()));
@@ -3557,7 +3557,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     <div className="page-heading"><div><p className="eyebrow">ASSET MANAGEMENT / LIVE MARKET</p><h1>Portfolio</h1><p className="muted">Open any coin to view its individual trading card, quote, wallet balance and supported actions.</p></div><div className="page-actions"><button className="secondary" onClick={refreshPortfolioBalances} disabled={syncBusy}>{syncBusy ? "Syncing balances…" : "↻ Refresh wallet data"}</button><button className="secondary" onClick={()=>setActive("Dashboard")}>← Dashboard</button></div></div>
     <div className="balance-grid feature-balance"><article className="hero-card"><div className="card-top"><span>MAINNET AVAILABLE BALANCE</span></div><div className="hero-balance">{walletBalanceText || (wallet.valuation_complete === false || wallet.available_balance_usd == null ? "Valuation unavailable" : money(wallet.available_balance_usd))} <small>USD</small></div><div className="balance-meta"><span>Production networks only</span><b className="neutral">Verified USD quotes required</b></div></article><article className="stat-card"><span>Portfolio performance</span><strong>Not calculated</strong><small className="neutral">Profit and 24h portfolio change remain unavailable until reliable cost-basis and valuation history are connected.</small></article></div>
     <article className="panel assets-panel portfolio-network-panel">
-      <div className="panel-head"><div><h2>Mainnet holdings</h2><span>Production balances only · Ethereum, BNB Chain, Bitcoin and Solana Mainnet</span></div></div>
+      <div className="panel-head"><div><h2>Mainnet holdings</h2><span>Production balances only · Ethereum, BNB Chain, Polygon PoS, Bitcoin and Solana Mainnet</span></div></div>
       {mainnetAssets.length ? <div className="asset-list">{mainnetAssets.map(item => {
         const rawBalance = item.available_balance ?? item.balance;
         const balanceKnown = hasNumericBalance(rawBalance);
