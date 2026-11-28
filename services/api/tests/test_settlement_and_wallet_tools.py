@@ -1449,3 +1449,45 @@ class PolygonTransactionSyncCoverageTests(unittest.TestCase):
         self.assertEqual(result["status"], "synced")
         self.assertEqual(result["imported"], [])
 
+
+
+class PolygonAddressBalanceInspectionTests(unittest.TestCase):
+    def test_polygon_address_balance_checks_chain_and_returns_pol(self):
+        address = "0x" + "1" * 40
+        calls = []
+        def fake_rpc(_url, method, _params):
+            calls.append(method)
+            if method == "eth_chainId": return hex(137)
+            if method == "eth_getBalance": return hex(2 * 10**18)
+            if method == "eth_blockNumber": return "0x123"
+            raise AssertionError("Unexpected RPC method: " + method)
+        connection = Mock()
+        connection.execute.return_value.fetchall.return_value = []
+        with patch.object(main, "rpc_call", side_effect=fake_rpc), patch.object(main, "db", side_effect=lambda: nullcontext(connection)):
+            result = main._inspect_evm_address(address, "polygon", "https://polygon.example")
+        self.assertEqual(result["native_symbol"], "POL")
+        self.assertEqual(result["on_chain_balance"], 2.0)
+        self.assertEqual(result["block_number"], 0x123)
+        self.assertEqual(calls, ["eth_chainId", "eth_getBalance", "eth_blockNumber"])
+
+    def test_polygon_address_balance_rejects_wrong_chain_before_balance_read(self):
+        address = "0x" + "1" * 40
+        calls = []
+        def fake_rpc(_url, method, _params):
+            calls.append(method)
+            if method == "eth_chainId": return hex(1)
+            raise AssertionError("Polygon balance must not be read on Ethereum")
+        with patch.object(main, "rpc_call", side_effect=fake_rpc):
+            with self.assertRaises(main.HTTPException) as caught:
+                main._inspect_evm_address(address, "polygon", "https://wrong-chain.example")
+        self.assertEqual(caught.exception.status_code, 503)
+        self.assertEqual(calls, ["eth_chainId"])
+
+    def test_polygon_address_balance_route_uses_polygon_rpc(self):
+        address = "0x" + "1" * 40
+        expected = {"network": "polygon", "address": address, "native_symbol": "POL", "on_chain_balance": 1.0, "available_balance": 1.0, "balance_basis": "verified", "block_number": 10, "tokens": []}
+        request = SimpleNamespace(network="polygon", address=address, compare_address=None)
+        with patch.object(main, "POLYGON_RPC_URL", "https://polygon.example"), patch.object(main, "_inspect_evm_address", return_value=expected) as inspect:
+            result = main.inspect_wallet_address(request, {"id": "user_test"})
+        inspect.assert_called_once_with(address, "polygon", "https://polygon.example")
+        self.assertEqual(result["native_symbol"], "POL")
