@@ -735,3 +735,10 @@ test("Transactions sync and settlement use refreshed wallet auth and ignore stal
   assert.match(sync, /if \(actionGeneration === transactionActionGenerationRef\.current\) setSyncBusy\(false\)/);
   assert.doesNotMatch(sync, /Authorization: "Bearer " \+ accessToken/);
 });
+
+
+test("Send and Withdraw destination validation is network-specific and fails closed", () => {
+  assert.match(featureSource, /validateTransferDestination\(network, destination\)/);
+  assert.match(featureSource, /destinationLooksValid \? "Address format looks valid"/);
+  assert.match(featureSource, /!destinationLooksValid/);
+});
