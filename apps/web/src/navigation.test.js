@@ -630,3 +630,31 @@ test("verified Polygon POL balances appear in Portfolio Mainnet holdings and act
   assert.match(appSource, /setSyncedBalanceNetworks\(\[\.\.\.new Set\(live\.updates\.map/);
   assert.match(featureSource, /syncedBalanceNetworks\.includes\(portfolioNetworkKey\(item\)\)/);
 });
+
+
+test("POL is available for Receive and Deposit only while Polygon transfers stay disabled", () => {
+  const optionsStart = featureSource.indexOf("const RECEIVE_ASSET_OPTIONS = [");
+  const networksStart = featureSource.indexOf("const networksForAsset =", optionsStart);
+  const receiveStart = featureSource.indexOf("const receiveNetworksForAsset =", networksStart);
+  const savedStart = featureSource.indexOf("function getSavedExternalConnections", receiveStart);
+  const receiveOptions = featureSource.slice(optionsStart, networksStart);
+  const sendNetworkOptions = featureSource.slice(networksStart, receiveStart);
+  const receiveMapping = featureSource.slice(receiveStart, savedStart);
+  assert.match(receiveOptions, /symbol: "POL"/);
+  assert.doesNotMatch(sendNetworkOptions, /POL:/);
+  assert.match(receiveMapping, /symbol === "POL"[\s\S]*value: "polygon"/);
+  assert.match(featureSource, /const depositOptions = receiveNetworksForAsset\(asset\)/);
+  assert.match(featureSource, /const receiveOptions = receiveNetworksForAsset\(asset\)/);
+  const transferStart = featureSource.indexOf('if (active === "Send" || active === "Withdraw")');
+  const transferEnd = featureSource.indexOf('if (active === "Deposit")', transferStart);
+  const transferFlow = featureSource.slice(transferStart, transferEnd);
+  assert.match(transferFlow, /const networkOptions = networksForAsset\(asset\)/);
+});
+
+test("Activity Trace opens real Polygon transaction hashes on Polygonscan", () => {
+  const source = readFileSync(new URL("./ActivityTrace.jsx", import.meta.url), "utf8");
+  assert.match(source, /if \(network === "polygon"\) return evmHash \? "https:\/\/polygonscan\.com\/tx\//);
+  assert.match(source, /polygon: "Polygon PoS Mainnet"/);
+  assert.match(source, /networkLabel\(event\.network\)/);
+  assert.ok(source.includes(String.raw`replace(/[\s-]+/g, "_")`));
+});
