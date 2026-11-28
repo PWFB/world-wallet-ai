@@ -564,6 +564,18 @@ test("Wallet switch reloads the server-selected wallet even when live refresh fa
 });
 
 
+test("WalletManager accepts address lists only for the requested wallet and a valid array", () => {
+  const addressStart = featureSource.indexOf("const loadAddresses = async");
+  const walletStart = featureSource.indexOf("const loadWallets = async", addressStart);
+  const loader = featureSource.slice(addressStart, walletStart);
+  assert.match(loader, /String\(data\.wallet_id \|\| ""\) === String\(id\)/);
+  assert.match(loader, /Array\.isArray\(data\.addresses\)/);
+  assert.match(loader, /item\.address\.trim\(\)/);
+  assert.match(loader, /item\.network\.trim\(\)/);
+  assert.match(loader, /setAddressesLoadedForWallet\(responseMatchesWallet \? id : ""\)/);
+  assert.match(loader, /return responseMatchesWallet/);
+});
+
 test("Wallet reload exposes list and address-load outcomes without converting failures into success", () => {
   const addressStart = featureSource.indexOf("const loadAddresses = async");
   const walletStart = featureSource.indexOf("const loadWallets = async", addressStart);
