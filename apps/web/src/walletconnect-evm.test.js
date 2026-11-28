@@ -2,14 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { collectWalletConnectAccounts, mergeWalletConnectConnections, parseWalletConnectAccount } from "./walletconnect-evm.js";
 
-test("parses supported EIP-155 Ethereum, BNB and Sepolia accounts", () => {
+test("parses supported EIP-155 Ethereum, BNB, Polygon and Sepolia accounts", () => {
   assert.equal(parseWalletConnectAccount("eip155:1:0x1111111111111111111111111111111111111111").network, "ethereum");
   assert.equal(parseWalletConnectAccount("eip155:56:0x2222222222222222222222222222222222222222").network, "bnb");
+  assert.equal(parseWalletConnectAccount("eip155:137:0x4444444444444444444444444444444444444444").network, "polygon");
   assert.equal(parseWalletConnectAccount("eip155:11155111:0x3333333333333333333333333333333333333333").network, "sepolia");
 });
 
 test("rejects malformed, unsupported and non-EVM accounts", () => {
-  for (const value of ["solana:mainnet:abc","eip155:137:0x1111111111111111111111111111111111111111","eip155:1:not-an-address","eip155:0x1:0x1111111111111111111111111111111111111111"]) {
+  for (const value of ["solana:mainnet:abc","eip155:999:0x1111111111111111111111111111111111111111","eip155:1:not-an-address","eip155:0x1:0x1111111111111111111111111111111111111111"]) {
     assert.equal(parseWalletConnectAccount(value), null);
   }
 });
@@ -25,8 +26,8 @@ test("collects every supported chain approved in the session and the active-chai
     "0x2222222222222222222222222222222222222222",
     "0x5555555555555555555555555555555555555555",
   ]);
-  assert.equal(accounts.length, 4);
-  assert.deepEqual(accounts.map(item => item.chainId), [1,56,11155111,56]);
+  assert.equal(accounts.length, 5);
+  assert.deepEqual(accounts.map(item => item.chainId), [1,56,11155111,137,56]);
   assert.equal(accounts.at(-1).address, "0x5555555555555555555555555555555555555555");
 });
 
