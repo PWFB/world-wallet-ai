@@ -143,11 +143,11 @@ const RECEIVE_ASSET_OPTIONS = [
 
 const networksForAsset = symbol => ({
   BTC: [{ value: "bitcoin", label: "Bitcoin" }],
-  ETH: [{ value: "ethereum", label: "Ethereum Mainnet" }],
+  ETH: [{ value: "ethereum", label: "Ethereum Mainnet" }, { value: "polygon", label: "Polygon PoS Mainnet" }],
   BNB: [{ value: "bnb", label: "BNB Chain" }],
   SOL: [{ value: "solana_mainnet", label: "Solana Mainnet" }],
-  USDT: [{ value: "ethereum", label: "Ethereum Mainnet" }, { value: "bnb", label: "BNB Chain" }],
-  USDC: [{ value: "ethereum", label: "Ethereum Mainnet" }, { value: "bnb", label: "BNB Chain" }],
+  USDT: [{ value: "ethereum", label: "Ethereum Mainnet" }, { value: "bnb", label: "BNB Chain" }, { value: "polygon", label: "Polygon PoS Mainnet" }],
+  USDC: [{ value: "ethereum", label: "Ethereum Mainnet" }, { value: "bnb", label: "BNB Chain" }, { value: "polygon", label: "Polygon PoS Mainnet" }],
   "USDT-BNB": [{ value: "bnb", label: "BNB Chain" }],
   BALMZ: [{ value: "ethereum", label: "Ethereum Mainnet" }],
   "BALMZ-SEP": [{ value: "sepolia", label: "Ethereum Sepolia (testnet)" }],
@@ -159,7 +159,7 @@ function getSavedExternalConnections() {
     const saved = JSON.parse(localStorage.getItem("world_wallet_external_connections_v2") || "[]");
     const legacy = JSON.parse(localStorage.getItem("world_wallet_external_connection_v1") || "null");
     const list = [...(Array.isArray(saved) ? saved : []), ...(legacy ? [legacy] : [])];
-    return list.filter(item => item?.address && /^0x[a-fA-F0-9]{40}$/.test(item.address) && [1, 56, 11155111].includes(Number(item.chainId)))
+    return list.filter(item => item?.address && /^0x[a-fA-F0-9]{40}$/.test(item.address) && [1, 56, 137, 11155111].includes(Number(item.chainId)))
       .filter((item, index, all) => all.findIndex(other =>
         String(other.walletId || "") === String(item.walletId || "") &&
         String(other.providerId || other.provider || "").toLowerCase() === String(item.providerId || item.provider || "").toLowerCase() &&
@@ -172,7 +172,7 @@ function getLocalExternalReceiveAddress(walletId = "") {
   if (!walletId) return [];
   return getSavedExternalConnections().filter(connection => String(connection.walletId || "") === String(walletId)).map(connection => {
     const chainId = Number(connection.chainId);
-    const network = ({ 1: "ethereum", 11155111: "sepolia", 56: "bnb" })[chainId];
+    const network = ({ 1: "ethereum", 56: "bnb", 137: "polygon", 11155111: "sepolia" })[chainId];
     return { network, address: connection.address, label: connection.label || "Connected external wallet", local: true, walletId };
   }).filter(item => item.network);
 }
@@ -344,7 +344,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
   useEffect(() => {
     if (!walletId || addressesLoadedForWallet !== walletId) return;
     const connections = getSavedExternalConnections().filter(connection => String(connection.walletId || "") === String(walletId));
-    const networkByChain = { 1: "ethereum", 11155111: "sepolia", 56: "bnb" };
+    const networkByChain = { 1: "ethereum", 56: "bnb", 137: "polygon", 11155111: "sepolia" };
     let cancelled = false;
     (async () => {
       for (const connection of connections) {
@@ -475,7 +475,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
           try {
             const accounts = await provider.request({ method: "eth_accounts" });
             const chainHex = externalChainId ?? await provider.request({ method: "eth_chainId" });
-            const expectedChain = { ethereum: 1, sepolia: 11155111, bnb: 56 }[network];
+            const expectedChain = { ethereum: 1, bnb: 56, polygon: 137, sepolia: 11155111 }[network];
             const connectedChain = typeof chainHex === "number" ? chainHex : Number.parseInt(String(chainHex), 16);
             const signerAccounts = Array.isArray(accounts) && accounts.length ? accounts : (externalAccount ? [externalAccount] : []);
             if (signerAccounts.some(item => String(item).toLowerCase() === value.toLowerCase()) && connectedChain === expectedChain) {
@@ -551,7 +551,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     setVerificationBusy(key);
     setMessage("");
     try {
-      const expectedChain = { ethereum: 1, bnb: 56, sepolia: 11155111 }[item.network];
+      const expectedChain = { ethereum: 1, bnb: 56, polygon: 137, sepolia: 11155111 }[item.network];
       const savedExternalConnection = getSavedExternalConnections().find(connection =>
         String(connection.walletId || "") === String(walletId) &&
         Number(connection.chainId) === expectedChain &&
@@ -856,9 +856,9 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       const chainValue = await withProviderTimeout(entry.provider.request({ method: "eth_chainId" }), 15000, entry.name + " network request");
       const chainId = typeof chainValue === "number" ? chainValue : (/^0x/i.test(String(chainValue)) ? Number.parseInt(String(chainValue), 16) : Number.parseInt(String(chainValue), 10));
       const networkName = networkForEvmChain(chainId);
-      if (!networkName) throw new Error("Unsupported network (" + String(chainValue) + "). Switch to Ethereum Mainnet, BNB Chain Mainnet, or Ethereum Sepolia, then reconnect.");
+      if (!networkName) throw new Error("Unsupported network (" + String(chainValue) + "). Switch to Ethereum Mainnet, BNB Chain Mainnet, Polygon PoS Mainnet, or Ethereum Sepolia, then reconnect.");
       const providerId = (entry.rdns || entry.name || "injected").toLowerCase().replace(/[^a-z0-9.-]/g, "-");
-      const networkLabel = { ethereum: "Ethereum Mainnet", bnb: "BNB Chain Mainnet", sepolia: "Ethereum Sepolia" }[networkName];
+      const networkLabel = { ethereum: "Ethereum Mainnet", bnb: "BNB Chain Mainnet", polygon: "Polygon PoS Mainnet", sepolia: "Ethereum Sepolia" }[networkName];
       const record = { provider: entry.name, providerId, namespace: "eip155", chainId, network: networkName, address: selectedAddress, label: entry.name + " · " + networkLabel, connectedAt: new Date().toISOString(), walletId };
       const saved = getSavedExternalConnections();
       const next = [...saved.filter(item => !(String(item.walletId || "") === String(walletId) && String(item.providerId || item.provider || "").toLowerCase() === providerId && Number(item.chainId) === chainId && String(item.address || "").toLowerCase() === selectedAddress.toLowerCase())), record];
@@ -891,7 +891,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       const chainText = String(chainValue || "");
       const chainId = typeof chainValue === "number" ? chainValue
         : (/^0x/i.test(chainText) ? Number.parseInt(chainText, 16) : Number.parseInt(chainText, 10));
-      const networkByChain = { 1: "ethereum", 56: "bnb", 11155111: "sepolia" };
+      const networkByChain = { 1: "ethereum", 56: "bnb", 137: "polygon", 11155111: "sepolia" };
       const networkName = networkByChain[chainId];
       if (!networkName) throw new Error("Unsupported network. Switch OKX to Ethereum Mainnet, BNB Chain Mainnet, or Ethereum Sepolia.");
       const saved = getSavedExternalConnections();
@@ -902,7 +902,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         chainId,
         network: networkName,
         address: selectedAddress,
-        label: "OKX Wallet · " + ({ ethereum: "Ethereum Mainnet", bnb: "BNB Chain Mainnet", sepolia: "Ethereum Sepolia" }[networkName]),
+        label: "OKX Wallet · " + ({ ethereum: "Ethereum Mainnet", bnb: "BNB Chain Mainnet", polygon: "Polygon PoS Mainnet", sepolia: "Ethereum Sepolia" }[networkName]),
         connectedAt: new Date().toISOString(),
         walletId,
       };
@@ -1028,7 +1028,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
           projectId,
           // Request all supported EVM networks as required session chains.
           // Ethereum Mainnet must not be left as an optional or silently omitted chain.
-          chains: [1, 56, 11155111],
+          chains: [1, 56, 137, 11155111],
           showQrModal: true,
           metadata: {
             name: "World Wallet AI",
@@ -1077,7 +1077,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         await withProviderTimeout(provider.connect(), 180000, "WalletConnect connection");
       }
       if (!sessionSupportsAllNetworks(provider.session)) {
-        throw new Error("OKX connected without approving all required networks (Ethereum Mainnet, BNB Chain Mainnet and Sepolia). Reconnect and approve all three network permissions in OKX.");
+        throw new Error("OKX connected without approving all required networks (Ethereum Mainnet, BNB Chain Mainnet, Polygon PoS Mainnet and Sepolia). Reconnect and approve all three network permissions in OKX.");
       }
       await persistWalletConnectAddresses(provider, walletId, true);
     } catch (error) {
@@ -3013,7 +3013,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
           <h3>Step 1 · Choose a destination address</h3>
           <div className="wallet-address-list">
             {compatibleAddresses.length ? compatibleAddresses.map(item => <div className="wallet-address-card" key={item.network + ":" + item.address}>
-              <div className="wallet-address-card-top"><div><span className="wallet-address-network-dot"/><b>{({ethereum:"Ethereum Mainnet",bnb:"BNB Chain",bitcoin:"Bitcoin",sepolia:"Ethereum Sepolia",solana_mainnet:"Solana Mainnet",solana_devnet:"Solana Devnet"})[item.network] || item.network}</b></div><span className="wallet-address-tag">{item.network === "sepolia" || item.network === "solana_devnet" ? "TESTNET" : "MAINNET"}</span></div>
+              <div className="wallet-address-card-top"><div><span className="wallet-address-network-dot"/><b>{({ethereum:"Ethereum Mainnet",bnb:"BNB Chain",polygon:"Polygon PoS Mainnet",bitcoin:"Bitcoin",sepolia:"Ethereum Sepolia",solana_mainnet:"Solana Mainnet",solana_devnet:"Solana Devnet"})[item.network] || item.network}</b></div><span className="wallet-address-tag">{item.network === "sepolia" || item.network === "solana_devnet" ? "TESTNET" : "MAINNET"}</span></div>
               <code>{item.address}</code>
               <div className="wallet-address-card-bottom"><small>{item.label || "Connected wallet address"}</small><button className="secondary" onClick={async () => { try { await navigator.clipboard.writeText(item.address); setCopiedAddress(item.address); window.setTimeout(() => setCopiedAddress(""), 1800); } catch { setAddressMessage("Clipboard unavailable. Select the address and copy it manually."); } }}>{copiedAddress === item.address ? "✓ Copied" : "Copy deposit address"}</button></div>
             </div>) : <div className="wallet-empty-address"><span>⌁</span><b>No matching deposit address</b><p>Add or connect a public address for this network first. No address will be invented for you.</p><button className="primary" onClick={() => setActive("Wallets")}>Manage wallet addresses →</button></div>}
