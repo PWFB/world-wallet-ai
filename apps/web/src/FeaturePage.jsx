@@ -259,11 +259,18 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     }
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(id) + "/addresses", { headers: await walletAuthHeaders(accessToken) });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (generation !== walletLoadGeneration.current) return false;
-      setWalletAddresses(response.ok ? (data.addresses || []) : []);
-      setAddressesLoadedForWallet(response.ok ? id : "");
-      return response.ok;
+      const responseMatchesWallet = response.ok &&
+        String(data.wallet_id || "") === String(id) &&
+        Array.isArray(data.addresses);
+      setWalletAddresses(responseMatchesWallet ? data.addresses.filter(item =>
+        item && typeof item === "object" &&
+        typeof item.address === "string" && item.address.trim() &&
+        typeof item.network === "string" && item.network.trim()
+      ) : []);
+      setAddressesLoadedForWallet(responseMatchesWallet ? id : "");
+      return responseMatchesWallet;
     } catch {
       if (generation !== walletLoadGeneration.current) return false;
       setWalletAddresses([]);
