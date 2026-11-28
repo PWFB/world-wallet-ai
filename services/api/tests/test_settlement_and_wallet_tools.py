@@ -1269,3 +1269,14 @@ class WalletValuationSummaryTests(unittest.TestCase):
         self.assertEqual(summary["received_transaction_count"], 0)
         self.assertEqual(summary["total_sent_usd"], 0)
         self.assertEqual(summary["sent_transaction_count"], 0)
+
+
+    def test_frontend_preserves_broadcast_hash_when_settlement_verification_fails(self):
+        feature_page = (
+            Path(__file__).resolve().parents[3]
+            / "apps" / "web" / "src" / "FeaturePage.jsx"
+        ).read_text(encoding="utf-8")
+        self.assertGreaterEqual(feature_page.count("broadcastTxHash: txHash"), 2)
+        self.assertIn("Do not send again until this hash is checked.", feature_page)
+        self.assertIn("the reservation remains pending and was not cancelled", feature_page)
+        self.assertIn('if (rejected && transactionId)', feature_page)
