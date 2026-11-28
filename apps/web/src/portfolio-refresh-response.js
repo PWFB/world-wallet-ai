@@ -1,5 +1,5 @@
 const VALID_SYNC_NETWORKS = new Set(["bitcoin", "ethereum", "bnb", "polygon", "solana_mainnet", "sepolia", "solana_devnet"]);
-const normalizeNetwork = value => String(value || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+const normalizeNetwork = value => String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
 const normalizeAsset = value => String(value || "").trim().toUpperCase();
 const finiteNonNegative = value => typeof value !== "boolean" && value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0;
 
