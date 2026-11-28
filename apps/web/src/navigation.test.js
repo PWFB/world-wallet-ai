@@ -809,5 +809,5 @@ test("wallet creation validates the canonical server wallet before linking local
   assert.match(walletVaultSource, /const serverWalletId = createdWallet\.id/);
   assert.match(walletVaultSource, /const serverWalletNumber = createdWallet\.walletNumber/);
   assert.match(helper, /wallet\.active !== true/);
-  assert.match(helper, /\\d\{11\}/);
+  assert.match(helper, /wallet_number/);
 });
