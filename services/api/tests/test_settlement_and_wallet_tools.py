@@ -1280,3 +1280,55 @@ class WalletValuationSummaryTests(unittest.TestCase):
         self.assertIn("Do not send again until this hash is checked.", feature_page)
         self.assertIn("the reservation remains pending and was not cancelled", feature_page)
         self.assertIn('if (rejected && transactionId)', feature_page)
+
+
+    def test_broadcast_hash_is_committed_before_rpc_verification_can_fail(self):
+        class Cursor:
+            def __init__(self, row):
+                self.row = row
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def __init__(self):
+                self.updates = []
+                self.commits = 0
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                return False
+            def execute(self, query, params=()):
+                normalized = " ".join(query.split())
+                if normalized.startswith("SELECT id,asset FROM transactions"):
+                    return Cursor(("tx-1", "ETH"))
+                if normalized.startswith("SELECT reserved_balance FROM assets"):
+                    return Cursor((Decimal("0.5"),))
+                if normalized.startswith("SELECT id,asset,amount,status,destination,network,tx_hash,from_address,type,reference FROM transactions"):
+                    return Cursor(("tx-1", "ETH", "0.1", "pending", "0x" + "2" * 40,
+                                   "ethereum", None, "0x" + "1" * 40, "send", "WWTX-TEST"))
+                if normalized.startswith("UPDATE transactions SET tx_hash=%s,status='broadcast_pending'"):
+                    self.updates.append((normalized, params))
+                    return Cursor(None)
+                raise AssertionError("Unexpected settlement SQL: " + normalized)
+            def commit(self):
+                self.commits += 1
+
+        connection = Connection()
+        tx_hash = "0x" + "a" * 64
+
+        def fail_verification(*_args, **_kwargs):
+            self.assertEqual(connection.commits, 1)
+            self.assertEqual(connection.updates[0][1], (tx_hash, "tx-1", "wallet-1"))
+            raise RuntimeError("RPC temporarily unavailable")
+
+        with patch.object(main, "db", return_value=connection), \\
+             patch.object(main, "record_wallet_audit_event"), \\
+             patch.object(main, "verify_evm_settlement", side_effect=fail_verification):
+            with self.assertRaisesRegex(RuntimeError, "RPC temporarily unavailable"):
+                main.settle_transaction(
+                    SimpleNamespace(transaction_id="tx-1", tx_hash=tx_hash),
+                    {"id": "user-1", "wallet_id": "wallet-1", "email": "user@example.test"},
+                )
+
+        self.assertEqual(connection.commits, 1)
+        self.assertEqual(len(connection.updates), 1)
