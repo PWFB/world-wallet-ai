@@ -121,7 +121,8 @@ function tokenExplorerUrl(transaction) {
   const contract = String(transaction?.token_contract_address || transaction?.contract_address || "").trim();
   if (contract && /^0x[a-fA-F0-9]{40}$/.test(contract)) {
     return network === "sepolia" || asset === "BALMZ-SEP" ? `https://sepolia.etherscan.io/token/${contract}`
-      : network === "bnb" ? `https://bscscan.com/token/${contract}` : `https://etherscan.io/token/${contract}`;
+      : network === "bnb" ? `https://bscscan.com/token/${contract}`
+      : network === "polygon" ? `https://polygonscan.com/token/${contract}` : `https://etherscan.io/token/${contract}`;
   }
   if (asset === "BALMZ-SEP") return "https://sepolia.etherscan.io/";
   if (asset === "BALMZ") return "https://etherscan.io/tokens";
