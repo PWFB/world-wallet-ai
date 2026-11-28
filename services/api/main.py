@@ -2515,6 +2515,7 @@ def sync_evm_token_transactions(user, url: str, network: str, contract: str, sym
             decimals = verified_erc20_decimals(url, contract, network)
         elif network == "polygon":
             require_polygon_rpc(url)
+            decimals = verified_erc20_decimals(url, contract, network, chain_checked=True)
         latest = evm_block_number(url)
         if latest is None:
             return [], "latest block unavailable"
@@ -9212,13 +9213,15 @@ def erc20_decimals(url: str, contract: str):
 def verified_erc20_decimals(url: str, contract: str, network: str, *, chain_checked: bool = False):
     """Read ERC-20 precision only from the selected EVM network and validate its range."""
     network = str(network or "").strip().lower()
-    if network not in {"ethereum", "bnb", "sepolia"}:
+    if network not in {"ethereum", "bnb", "polygon", "sepolia"}:
         raise ValueError("Unsupported network for ERC-20 decimals")
     if not chain_checked:
         if network == "ethereum":
             require_ethereum_mainnet_rpc(url)
         elif network == "bnb":
             require_bnb_rpc(url)
+        elif network == "polygon":
+            require_polygon_rpc(url)
         else:
             require_sepolia_rpc(url)
     decimals = erc20_decimals(url, contract)
