@@ -4953,6 +4953,8 @@ def _network_sync_status(user, warnings, updates, transaction_sync_at=None):
                 if network == "ethereum" and rpc_configured[network] and not address_configured[network]
                 else "Ethereum RPC is not configured on the backend."
                 if network == "ethereum" and not rpc_configured[network]
+                else "Polygon PoS RPC is responding; add a Polygon Mainnet address to enable balance syncing."
+                if network == "polygon" and rpc_configured[network] and not address_configured[network]
                 else "Polygon PoS RPC is not configured on the backend."
                 if network == "polygon" and not rpc_configured[network]
                 else None
