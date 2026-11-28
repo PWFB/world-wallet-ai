@@ -539,3 +539,25 @@ test("Wallet switch reloads the server-selected wallet even when live refresh fa
   assert.match(source, /if \(!isCurrentSwitch\(\)\) return/);
   assert.match(source, /if \(isCurrentSwitch\(\)\) setBusy\(false\)/);
 });
+
+
+test("Wallet reload exposes list and address-load outcomes without converting failures into success", () => {
+  const addressStart = featureSource.indexOf("const loadAddresses = async");
+  const walletStart = featureSource.indexOf("const loadWallets = async", addressStart);
+  const effectStart = featureSource.indexOf("useEffect(() => {\\n    loadWallets();", walletStart);
+  const addressLoader = featureSource.slice(addressStart, walletStart);
+  const walletLoader = featureSource.slice(walletStart, effectStart);
+  assert.match(addressLoader, /return response\.ok/);
+  assert.match(addressLoader, /return false/);
+  assert.match(walletLoader, /return \\{ loaded: true, stale: false, addressesLoaded \\}/);
+  assert.match(walletLoader, /return \\{ loaded: false, stale: false, addressesLoaded: false/);
+  assert.match(walletLoader, /stale: true/);
+
+  const switchStart = featureSource.indexOf("const switchWallet = async id =>");
+  const switchEnd = featureSource.indexOf("const addAddress = async", switchStart);
+  const switchFlow = featureSource.slice(switchStart, switchEnd);
+  assert.match(switchFlow, /const reloadResult = await loadWallets\(\)/);
+  assert.match(switchFlow, /if \(!reloadResult\?\.loaded\)/);
+  assert.match(switchFlow, /if \(!reloadResult\.addressesLoaded\)/);
+  assert.match(switchFlow, /The server accepted the wallet switch, but the active wallet list could not be reloaded/);
+});
