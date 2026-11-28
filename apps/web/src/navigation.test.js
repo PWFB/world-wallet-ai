@@ -755,3 +755,18 @@ test("Receive and Deposit load addresses only from the selected wallet and rejec
   assert.doesNotMatch(loader, /\/api\/v1\/wallet\/addresses/);
   assert.match(loader, /getLocalReceiveAddresses\(activeWalletId, accountUserId\)/);
 });
+
+
+test("Receive and Deposit show ownership verification before users rely on a receiving address", () => {
+  const depositStart = featureSource.indexOf('if (active === "Deposit")');
+  const receiveStart = featureSource.indexOf('if (active === "Receive")', depositStart);
+  const receiveEnd = featureSource.indexOf('if (active === "Send" || active === "Withdraw")', receiveStart);
+  const depositFlow = featureSource.slice(depositStart, receiveStart);
+  const receiveFlow = featureSource.slice(receiveStart, receiveEnd);
+  for (const flow of [depositFlow, receiveFlow]) {
+    assert.match(flow, /item\\.ownership_verified === true/);
+    assert.match(flow, /Ownership verified · eligible for verified deposit sync/);
+    assert.match(flow, /Ownership not verified by server · this address is not included in verified deposit sync/);
+  }
+  assert.match(featureSource, /ownership_verified !== true/);
+});
