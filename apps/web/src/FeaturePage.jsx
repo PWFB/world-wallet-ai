@@ -134,6 +134,7 @@ const RECEIVE_ASSET_OPTIONS = [
   { symbol: "BTC", name: "Bitcoin" },
   { symbol: "ETH", name: "Ethereum" },
   { symbol: "BNB", name: "BNB" },
+  { symbol: "POL", name: "Polygon" },
   { symbol: "USDT", name: "Tether USD" },
   { symbol: "USDC", name: "USD Coin" },
   { symbol: "USDT-BNB", name: "Tether USD (BNB Chain)" },
@@ -154,6 +155,10 @@ const networksForAsset = symbol => ({
   "BALMZ-SEP": [{ value: "sepolia", label: "Ethereum Sepolia (testnet)" }],
   "BALMZ-SOL-DEVNET": [{ value: "solana_devnet", label: "Solana Devnet (testnet)" }],
 }[symbol] || []);
+
+const receiveNetworksForAsset = symbol => symbol === "POL"
+  ? [{ value: "polygon", label: "Polygon PoS Mainnet" }]
+  : networksForAsset(symbol);
 
 function getSavedExternalConnections() {
   try {
@@ -3135,7 +3140,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
   }
 
   if (active === "Deposit") {
-    const depositOptions = networksForAsset(asset);
+    const depositOptions = receiveNetworksForAsset(asset);
     const compatibleAddresses = addresses.filter(item =>
       depositOptions.some(option => option.value === item.network) &&
       (receiveNetwork === "all" || receiveNetwork === item.network)
@@ -3188,7 +3193,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
   }
 
   if (active === "Receive") {
-    const receiveOptions = networksForAsset(asset);
+    const receiveOptions = receiveNetworksForAsset(asset);
     const compatibleAddresses = addresses.filter(item =>
       receiveOptions.some(option => option.value === item.network) &&
       (receiveNetwork === "all" || receiveNetwork === item.network)
@@ -3213,7 +3218,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
           {addressMessage && <div role="status" className={/unable|failed|error/i.test(addressMessage) ? "feature-error" : "feature-success"}>{addressMessage}</div>}
           <div className="wallet-address-list">
             {compatibleAddresses.length ? compatibleAddresses.map(item => <div className="wallet-address-card" key={item.network + ":" + item.address}>
-              <div className="wallet-address-card-top"><div><span className="wallet-address-network-dot"/><b>{({ethereum:"Ethereum Mainnet",bnb:"BNB Chain",bitcoin:"Bitcoin",sepolia:"Ethereum Sepolia",solana_mainnet:"Solana Mainnet",solana_devnet:"Solana Devnet"})[item.network] || item.network}</b></div><span className="wallet-address-tag">{item.network === "sepolia" || item.network === "solana_devnet" ? "TESTNET" : "MAINNET"}</span></div>
+              <div className="wallet-address-card-top"><div><span className="wallet-address-network-dot"/><b>{({ethereum:"Ethereum Mainnet",bnb:"BNB Chain",polygon:"Polygon PoS Mainnet",bitcoin:"Bitcoin",sepolia:"Ethereum Sepolia",solana_mainnet:"Solana Mainnet",solana_devnet:"Solana Devnet"})[item.network] || item.network}</b></div><span className="wallet-address-tag">{item.network === "sepolia" || item.network === "solana_devnet" ? "TESTNET" : "MAINNET"}</span></div>
               <code>{item.address}</code>
               {item.local && <small className="muted">{item.generated ? "Generated for this self-custody wallet" : "Connected external public address"}{item.walletNumber ? " · Wallet ID " + item.walletNumber : ""}. No private key is sent to the server.</small>}
               <div className="wallet-address-card-bottom"><small>{item.label || "Connected wallet address"}</small><button className="secondary" onClick={async () => { try { await navigator.clipboard.writeText(item.address); setCopiedAddress(item.address); window.setTimeout(() => setCopiedAddress(""), 1800); } catch { setAddressMessage("Clipboard unavailable. Select the address and copy it manually."); } }}>{copiedAddress === item.address ? "✓ Copied" : "Copy address"}</button></div>
