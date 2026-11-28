@@ -453,7 +453,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       }
       const saved = (Array.isArray(listData.addresses) ? listData.addresses : []).some(item =>
         item.network === network &&
-        (["ethereum", "sepolia", "bnb"].includes(network)
+        (["ethereum", "sepolia", "bnb", "polygon"].includes(network)
           ? String(item.address || "").toLowerCase() === value.toLowerCase()
           : String(item.address || "") === value)
       );
@@ -463,13 +463,13 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
 
       const savedAddress = (listData.addresses || []).find(item =>
         item.network === network &&
-        (["ethereum", "sepolia", "bnb"].includes(network)
+        (["ethereum", "sepolia", "bnb", "polygon"].includes(network)
           ? String(item.address || "").toLowerCase() === value.toLowerCase()
           : String(item.address || "") === value
         )
       );
       let ownershipVerified = Boolean(savedAddress?.ownership_verified);
-      if (["ethereum", "sepolia", "bnb"].includes(network)) {
+      if (["ethereum", "sepolia", "bnb", "polygon"].includes(network)) {
         const provider = externalProvider || window.ethereum || window.coinbaseWalletExtension;
         if (provider?.request) {
           try {
@@ -546,7 +546,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
   };
 
   const verifyAddressOwnership = async item => {
-    if (!walletId || item.local || !["ethereum", "bnb", "sepolia"].includes(item.network)) return;
+    if (!walletId || item.local || !["ethereum", "bnb", "polygon", "sepolia"].includes(item.network)) return;
     const key = item.network + ":" + item.address;
     setVerificationBusy(key);
     setMessage("");
@@ -893,7 +893,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         : (/^0x/i.test(chainText) ? Number.parseInt(chainText, 16) : Number.parseInt(chainText, 10));
       const networkByChain = { 1: "ethereum", 56: "bnb", 137: "polygon", 11155111: "sepolia" };
       const networkName = networkByChain[chainId];
-      if (!networkName) throw new Error("Unsupported network. Switch OKX to Ethereum Mainnet, BNB Chain Mainnet, or Ethereum Sepolia.");
+      if (!networkName) throw new Error("Unsupported network. Switch OKX to Ethereum Mainnet, BNB Chain Mainnet, Polygon PoS Mainnet, or Ethereum Sepolia.");
       const saved = getSavedExternalConnections();
       const record = {
         provider: "okx",
@@ -936,9 +936,9 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       const chainValue = await provider.request({ method: "eth_chainId" });
       const chainText = String(chainValue || "");
       const chainId = typeof chainValue === "number" ? chainValue : (/^0x/i.test(chainText) ? Number.parseInt(chainText, 16) : Number.parseInt(chainText, 10));
-      const networkByChain = { 1: "ethereum", 56: "bnb", 11155111: "sepolia" };
+      const networkByChain = { 1: "ethereum", 56: "bnb", 137: "polygon", 11155111: "sepolia" };
       const networkName = networkByChain[chainId];
-      if (!networkName) throw new Error("Unsupported Binance Wallet network. Switch to Ethereum Mainnet, BNB Chain Mainnet, or Ethereum Sepolia.");
+      if (!networkName) throw new Error("Unsupported Binance Wallet network. Switch to Ethereum Mainnet, BNB Chain Mainnet, Polygon PoS Mainnet, or Ethereum Sepolia.");
       const saved = getSavedExternalConnections();
       const record = { provider: "binance", providerId: "binance", namespace: "eip155", chainId, network: networkName, address: selectedAddress, label: "Binance Wallet · " + ({ ethereum: "Ethereum Mainnet", bnb: "BNB Chain Mainnet", sepolia: "Ethereum Sepolia" }[networkName]), connectedAt: new Date().toISOString(), walletId };
       const next = [...saved.filter(item => !(String(item.walletId || "") === String(walletId) && String(item.providerId || item.provider || "").toLowerCase() === "binance" && Number(item.chainId) === chainId && String(item.address || "").toLowerCase() === selectedAddress.toLowerCase())), record];
@@ -1046,7 +1046,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         const namespace = session?.namespaces?.eip155;
         const approvedChains = Array.isArray(namespace?.chains) ? namespace.chains : [];
         const approvedAccounts = Array.isArray(namespace?.accounts) ? namespace.accounts : [];
-        const missingChains = [1, 56, 11155111].filter(chainId => {
+        const missingChains = [1, 56, 137, 11155111].filter(chainId => {
           const chainReference = "eip155:" + chainId;
           return !approvedChains.includes(chainReference) &&
             !approvedAccounts.some(account => String(account).startsWith(chainReference + ":"));
@@ -1061,7 +1061,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         const { default: EthereumProvider } = await import("@walletconnect/ethereum-provider");
         provider = await EthereumProvider.init({
           projectId,
-          chains: [1, 56, 11155111],
+          chains: [1, 56, 137, 11155111],
           showQrModal: true,
           metadata: {
             name: "World Wallet AI",
@@ -1077,7 +1077,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         await withProviderTimeout(provider.connect(), 180000, "WalletConnect connection");
       }
       if (!sessionSupportsAllNetworks(provider.session)) {
-        throw new Error("OKX connected without approving all required networks (Ethereum Mainnet, BNB Chain Mainnet, Polygon PoS Mainnet and Sepolia). Reconnect and approve all three network permissions in OKX.");
+        throw new Error("OKX connected without approving all required networks (Ethereum Mainnet, BNB Chain Mainnet, Polygon PoS Mainnet and Sepolia). Reconnect and approve all four network permissions in OKX.");
       }
       await persistWalletConnectAddresses(provider, walletId, true);
     } catch (error) {
