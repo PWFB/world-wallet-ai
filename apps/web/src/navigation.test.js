@@ -791,7 +791,7 @@ test("wallet list validation requires unique wallet IDs and a canonical active w
   assert.throws(() => validateWalletListResponse({ wallets: [{ id: "a" }, { id: "a" }] }), /duplicate wallet ID/);
   assert.throws(() => validateWalletListResponse({ wallets: [{ id: "a" }], active_wallet_id: "foreign" }), /not present in the wallet list/);
   assert.throws(() => validateWalletListResponse({ wallets: [{ id: "a", active: true }, { id: "b", active: true }] }), /conflicting active wallets/);
-  assert.throws(() => validateWalletListResponse({ wallets: [{ id: "a", active: true }], active_wallet_id: "b" }), /conflicting active wallet selections/);
+  assert.throws(() => validateWalletListResponse({ wallets: [{ id: "a", active: true }, { id: "b", active: false }], active_wallet_id: "b" }), /conflicting active wallet selections/);
 });
 test("WalletManager rejects malformed wallet lists instead of treating them as an empty account", () => {
   const start = featureSource.indexOf("const loadWallets = async");
