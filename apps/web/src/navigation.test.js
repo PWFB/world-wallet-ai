@@ -11,6 +11,19 @@ const returnCenterSource = readFileSync(new URL("./MainnetReturnCenter.jsx", imp
 const aptSource = readFileSync(new URL("../../../apps/android-aptido/app/src/main/java/com/balmz/aptido/MainActivity.kt", import.meta.url), "utf8");
 import { NAVIGATION_ICONS, ROOT_SHORTCUTS, WALLET_NAVIGATION } from "./navigation.js";
 
+test("transaction explorer links normalize whitespace and hyphenated network names correctly", () => {
+  assert.ok(featureSource.includes('replace(/[\\s-]+/g, "_")'),
+    "transaction explorer network normalization must use a whitespace character class");
+  assert.ok(!featureSource.includes('replace(/[\\\\s-]+/g, "_")'),
+    "transaction explorer must not match the literal letter s instead of whitespace");
+  const start = featureSource.indexOf("function transactionExplorerUrl");
+  const end = featureSource.indexOf("function tokenExplorerUrl", start);
+  const explorer = featureSource.slice(start, end);
+  for (const network of ["ethereum", "bnb", "sepolia", "polygon", "solana_mainnet", "solana_devnet"]) {
+    assert.ok(explorer.includes('network === "' + network + '"'), "missing explorer network: " + network);
+  }
+});
+
 test("sidebar navigation starts with the wallet dashboard", () => {
   const groups = Object.entries(WALLET_NAVIGATION);
   assert.equal(groups[0][0], "MY WALLET");
