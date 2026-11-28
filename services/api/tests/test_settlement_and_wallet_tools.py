@@ -1389,7 +1389,7 @@ class WalletValuationSummaryTests(unittest.TestCase):
                 return hex(1)
             raise AssertionError("Polygon blocks must not be queried on the wrong chain")
 
-        with patch.object(main, "wallet_owns_network_address", return_value=True), \\
+        with patch.object(main, "wallet_owns_network_address", return_value=True), \
              patch.object(main, "rpc_call", side_effect=fake_rpc):
             imported, warning = main.sync_evm_native_transactions(
                 {"wallet_id": "wallet_test"}, "https://polygon.example", "polygon", wallet_address=wallet
