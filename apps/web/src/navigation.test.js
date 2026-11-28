@@ -93,7 +93,7 @@ test("Staking and NFTs stay explicitly unavailable until their providers are ver
   assert.match(section, /No assets are staked and no rewards are being reported/);
   assert.match(section, /ordinary token balances as NFTs/);
   assert.doesNotMatch(section, /assets\.map\(/);
-  assert.doesNotMatch(section, /className="primary[^"]*"[^>]*>\s*(?:Stake|Withdraw|Claim)\\b/i);
+  assert.doesNotMatch(section, /className="primary[^"]*"[^>]*>\s*(?:Stake|Withdraw|Claim)\b/i);
 });
 
 test("the formerly incomplete profile, support, NFT, and staking destinations have dedicated screens", () => {
