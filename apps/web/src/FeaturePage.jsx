@@ -6,6 +6,7 @@ import { discoverEip6963Providers, networkForEvmChain, withProviderTimeout } fro
 import { collectWalletConnectAccounts, mergeWalletConnectConnections } from "./walletconnect-evm.js";
 import { formatTokenAmountExact } from "./token-amount.js";
 import { validateWalletAddressBalanceResponse } from "./wallet-address-balance.js";
+import { validatePortfolioRefreshResponse } from "./portfolio-refresh-response.js";
 import { signPreparedSolanaDelivery } from "./solana-delivery-wallet.js";
 
 const WalletVault = lazy(() => import("./WalletVault.jsx"));
@@ -1545,6 +1546,12 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
   const [okxChainId, setOkxChainId] = useState(null);
   const [syncBusy, setSyncBusy] = useState(false);
   const transactionActionGenerationRef = useRef(0);
+  const portfolioRefreshGenerationRef = useRef(0);
+  useEffect(() => {
+    portfolioRefreshGenerationRef.current += 1;
+    setSyncBusy(false);
+    setSyncMessage("");
+  }, [activeWalletId]);
   const [syncMessage, setSyncMessage] = useState("");
   const [historyTransactions, setHistoryTransactions] = useState([]);
   const [historyPagination, setHistoryPagination] = useState({ limit: 50, offset: 0, total: 0, has_more: false, next_offset: null });
@@ -3617,43 +3624,57 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
   }
 
   const refreshPortfolioBalances = async () => {
-    if (!accessToken || syncBusy) return;
+    const requestedWalletId = activeWalletContextRef.current;
+    if (!accessToken || !requestedWalletId || syncBusy) return;
+    const generation = ++portfolioRefreshGenerationRef.current;
+    const isCurrentRefresh = () => generation === portfolioRefreshGenerationRef.current
+      && requestedWalletId === activeWalletContextRef.current;
     setSyncBusy(true);
     setSyncMessage("");
     try {
       const headers = await walletAuthHeaders(accessToken);
+      if (!isCurrentRefresh()) return;
       const response = await fetch(apiBaseUrl + "/api/v1/wallet/refresh", {
         method: "POST",
         headers,
       });
       const data = await response.json();
+      if (!isCurrentRefresh()) return;
       if (!response.ok) throw new Error(data.detail || "Wallet refresh failed.");
-      let refreshedWallet = data.wallet;
-      let refreshedAssets = Array.isArray(data.assets) ? data.assets : [];
+      const validated = validatePortfolioRefreshResponse(data, requestedWalletId);
+      let refreshedWallet = validated.wallet;
+      let refreshedAssets = validated.assets;
+      let verifiedUpdates = validated.updates;
       try {
         const priceResponse = await fetch(apiBaseUrl + "/api/v1/prices/refresh", {
           method: "POST",
           headers,
         });
         const priced = await priceResponse.json();
-        if (priceResponse.ok) {
-          refreshedWallet = priced.wallet || refreshedWallet;
-          refreshedAssets = Array.isArray(priced.assets) ? priced.assets : refreshedAssets;
+        if (!isCurrentRefresh()) return;
+        const pricedWalletId = String(priced?.wallet?.wallet_id || priced?.wallet?.id || "");
+        if (priceResponse.ok && pricedWalletId === requestedWalletId && Array.isArray(priced.assets)) {
+          refreshedWallet = priced.wallet;
+          refreshedAssets = priced.assets;
         }
       } catch {
-        // Retain the last wallet snapshot if the independent price provider is unavailable.
+        // Retain the authenticated wallet snapshot if the independent price provider is unavailable.
       }
-      onWalletUpdated?.({ wallet: refreshedWallet, assets: refreshedAssets, updates: data.updates || [] });
-      onTransactionsUpdated?.(data.transactions || []);
+      if (!isCurrentRefresh()) return;
+      onWalletUpdated?.({ wallet: refreshedWallet, assets: refreshedAssets, updates: verifiedUpdates });
+      if (Array.isArray(data.transactions)) onTransactionsUpdated?.(data.transactions);
       await refreshMarketPrices?.();
+      if (!isCurrentRefresh()) return;
       const warnings = Array.isArray(data.warnings) ? data.warnings.filter(Boolean) : [];
+      const ignoredUpdates = Array.isArray(data.updates) ? data.updates.length - verifiedUpdates.length : 0;
+      if (ignoredUpdates) warnings.push("Some chain updates did not match the returned wallet asset snapshot and were not marked synced.");
       setSyncMessage(warnings.length
         ? "Wallet balances refreshed with warnings: " + warnings.join(" • ")
         : "Mainnet and testnet balances refreshed separately from their configured networks.");
     } catch (error) {
-      setSyncMessage(error?.message || "Wallet balance sync failed.");
+      if (isCurrentRefresh()) setSyncMessage(error?.message || "Wallet balance sync failed.");
     } finally {
-      setSyncBusy(false);
+      if (generation === portfolioRefreshGenerationRef.current) setSyncBusy(false);
     }
   };
 
