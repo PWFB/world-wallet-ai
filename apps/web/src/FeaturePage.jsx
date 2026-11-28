@@ -231,6 +231,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
   const [verificationBusy, setVerificationBusy] = useState("");
   const balanceRequestGeneration = useRef(0);
   const walletLoadGeneration = useRef(0);
+  const walletSwitchGeneration = useRef(0);
   const walletLoadContextRef = useRef("");
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [discoveredWallets, setDiscoveredWallets] = useState([]);
@@ -301,6 +302,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     return () => {
       walletLoadGeneration.current += 1;
       balanceRequestGeneration.current += 1;
+      walletSwitchGeneration.current += 1;
     };
   }, [accessToken, accountUserId]);
 
@@ -406,6 +408,8 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
 
   const switchWallet = async id => {
     if (!id) return;
+    const switchGeneration = ++walletSwitchGeneration.current;
+    const isCurrentSwitch = () => switchGeneration === walletSwitchGeneration.current;
     // Invalidate all in-flight address attach/verification/list work before the
     // selected wallet changes. Old async completions must not overwrite this view.
     walletLoadGeneration.current += 1;
@@ -413,21 +417,50 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     setAddressBalances({});
     setVerificationBusy("");
     setBusy(true); setMessage("");
+    let refreshWarning = "";
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/wallets/active", {
         method: "POST",
         headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
         body: JSON.stringify({ wallet_id: id }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (!isCurrentSwitch()) return;
       if (!response.ok) throw new Error(data.detail || "Unable to switch wallet.");
-      // Refresh the canonical wallet list after activation; loadWallets also loads
-      // the active wallet's addresses, so avoid a duplicate address request here.
-      await refreshActiveWallet();
+
+      // Activation is the authoritative operation. A separate RPC refresh failure
+      // must not leave the previous wallet selected in the client.
+      try {
+        const refreshResponse = await fetch(apiBaseUrl + "/api/v1/wallet/refresh", {
+          method: "POST",
+          headers: await walletAuthHeaders(accessToken),
+        });
+        const refreshData = await refreshResponse.json().catch(() => ({}));
+        if (!isCurrentSwitch()) return;
+        if (!refreshResponse.ok) {
+          refreshWarning = " Live balance refresh is unavailable: " + (refreshData.detail || "retry refresh from the selected wallet.");
+        } else {
+          onWalletUpdated?.({ wallet: refreshData.wallet, assets: refreshData.assets || [], updates: refreshData.updates || [] });
+          onTransactionsUpdated?.(refreshData.transactions || []);
+          const warnings = Array.isArray(refreshData.warnings) ? refreshData.warnings : [];
+          if (warnings.length) refreshWarning = " Live refresh completed with warnings: " + warnings.join(" • ");
+        }
+      } catch (error) {
+        if (!isCurrentSwitch()) return;
+        refreshWarning = " Live balance refresh failed: " + (error?.message || "retry refresh from the selected wallet.");
+      }
+
+      // Always read the server's canonical active_wallet_id and the selected
+      // wallet's saved addresses after a successful activation, even if RPC is down.
+      if (!isCurrentSwitch()) return;
       await loadWallets();
-      setMessage("Wallet switched. Live balances now belong to the selected wallet.");
-    } catch (error) { setMessage(error.message || "Unable to switch wallet."); }
-    finally { setBusy(false); }
+      if (!isCurrentSwitch()) return;
+      setMessage("Wallet switched. The selected wallet is active." + refreshWarning);
+    } catch (error) {
+      if (isCurrentSwitch()) setMessage(error.message || "Unable to switch wallet.");
+    } finally {
+      if (isCurrentSwitch()) setBusy(false);
+    }
   };
 
   const addAddress = async () => {
