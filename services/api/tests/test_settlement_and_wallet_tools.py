@@ -1321,14 +1321,14 @@ class WalletValuationSummaryTests(unittest.TestCase):
             self.assertEqual(connection.updates[0][1], (tx_hash, "tx-1", "wallet-1"))
             raise RuntimeError("RPC temporarily unavailable")
 
-        with patch.object(main, "db", return_value=connection), \\
-             patch.object(main, "record_wallet_audit_event"), \\
-             patch.object(main, "verify_evm_settlement", side_effect=fail_verification):
-            with self.assertRaisesRegex(RuntimeError, "RPC temporarily unavailable"):
-                main.settle_transaction(
-                    SimpleNamespace(transaction_id="tx-1", tx_hash=tx_hash),
-                    {"id": "user-1", "wallet_id": "wallet-1", "email": "user@example.test"},
-                )
+        with patch.object(main, "db", return_value=connection):
+            with patch.object(main, "record_wallet_audit_event"):
+                with patch.object(main, "verify_evm_settlement", side_effect=fail_verification):
+                    with self.assertRaisesRegex(RuntimeError, "RPC temporarily unavailable"):
+                        main.settle_transaction(
+                            SimpleNamespace(transaction_id="tx-1", tx_hash=tx_hash),
+                            {"id": "user-1", "wallet_id": "wallet-1", "email": "user@example.test"},
+                        )
 
         self.assertEqual(connection.commits, 1)
         self.assertEqual(len(connection.updates), 1)
