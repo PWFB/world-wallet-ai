@@ -668,7 +668,9 @@ test("Deposit can sync verified incoming chain activity and reload history witho
   const end = featureSource.indexOf("async function verifyDevnetDeposit()", start);
   const syncFlow = featureSource.slice(start, end);
   assert.match(syncFlow, /\/api\/v1\/transactions\/sync/);
+  assert.match(syncFlow, /headers: await walletAuthHeaders\(accessToken\)/);
   assert.match(syncFlow, /requestedWalletId !== activeWalletContextRef\.current/);
+  assert.match(syncFlow, /setSyncBusy\(false\)/);
   assert.match(syncFlow, /Array\.isArray\(data\.imported\)/);
   assert.match(syncFlow, /Array\.isArray\(data\.transactions\)/);
   assert.match(syncFlow, /onTransactionsUpdated\?\.\(data\.transactions\)/);
