@@ -406,10 +406,12 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
 
   const switchWallet = async id => {
     if (!id) return;
-    // Address balance results are scoped to the wallet being viewed. Clear them
-    // immediately so a repeated address in another wallet cannot show stale UI.
+    // Invalidate all in-flight address attach/verification/list work before the
+    // selected wallet changes. Old async completions must not overwrite this view.
+    walletLoadGeneration.current += 1;
     balanceRequestGeneration.current += 1;
     setAddressBalances({});
+    setVerificationBusy("");
     setBusy(true); setMessage("");
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/wallets/active", {
@@ -429,6 +431,8 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
   };
 
   const addAddress = async () => {
+    const operationGeneration = walletLoadGeneration.current;
+    const isCurrentOperation = () => operationGeneration === walletLoadGeneration.current;
     const value = address.trim();
     const cleanLabel = label.trim() || "primary";
     if (!value) return setMessage("Enter a public wallet address.");
@@ -442,6 +446,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         body: JSON.stringify({ network, address: value, label: cleanLabel }),
       });
       const data = await response.json().catch(() => ({}));
+      if (!isCurrentOperation()) return;
       if (!response.ok) throw new Error(data.detail || "The server rejected this address. Check the network and public address, then try again.");
 
       // Confirm persistence from the server before telling the user the address is connected.
@@ -449,6 +454,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         headers: await walletAuthHeaders(accessToken),
       });
       const listData = await listResponse.json().catch(() => ({}));
+      if (!isCurrentOperation()) return;
       if (!listResponse.ok) {
         throw new Error("The server accepted the address, but verification failed. Refresh the Wallets page before submitting it again.");
       }
@@ -479,6 +485,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
             const expectedChain = { ethereum: 1, bnb: 56, polygon: 137, sepolia: 11155111 }[network];
             const connectedChain = typeof chainHex === "number" ? chainHex : Number.parseInt(String(chainHex), 16);
             const signerAccounts = Array.isArray(accounts) && accounts.length ? accounts : (externalAccount ? [externalAccount] : []);
+            if (!isCurrentOperation()) return;
             if (signerAccounts.some(item => String(item).toLowerCase() === value.toLowerCase()) && connectedChain === expectedChain) {
               const challengeResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses/challenge", {
                 method: "POST",
@@ -486,37 +493,47 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
                 body: JSON.stringify({ network, address: value, label: cleanLabel }),
               });
               const challenge = await challengeResponse.json().catch(() => ({}));
+              if (!isCurrentOperation()) return;
               if (!challengeResponse.ok) throw new Error(challenge.detail || "Could not create ownership challenge.");
               const messageHex = "0x" + Array.from(new TextEncoder().encode(challenge.message), byte => byte.toString(16).padStart(2, "0")).join("");
               const signature = await provider.request({ method: "personal_sign", params: [messageHex, value] });
+              if (!isCurrentOperation()) return;
               const verifyResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses/verify", {
                 method: "POST",
                 headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
                 body: JSON.stringify({ challenge_id: challenge.challenge_id, signature }),
               });
               const verified = await verifyResponse.json().catch(() => ({}));
+              if (!isCurrentOperation()) return;
               if (!verifyResponse.ok) throw new Error(verified.detail || "Address ownership verification failed.");
               ownershipVerified = verified.ownership_verified === true;
               const refreshedAddresses = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses", {
                 headers: await walletAuthHeaders(accessToken),
               });
               const refreshedList = await refreshedAddresses.json().catch(() => ({}));
+              if (!isCurrentOperation()) return;
               if (refreshedAddresses.ok) listData.addresses = refreshedList.addresses || listData.addresses;
             } else {
               setMessage("Address saved, but ownership is not verified. Connect the matching wallet on the selected network and retry to sign the verification message.");
             }
           } catch (signError) {
+            if (!isCurrentOperation()) return;
             setMessage("Address saved but not ownership-verified: " + (signError?.message || "wallet signature was not completed."));
           }
         } else {
           setMessage("Address saved but not ownership-verified. Connect a compatible EVM wallet to sign the ownership challenge.");
         }
       }
+      if (!isCurrentOperation()) return;
       setWalletAddresses(listData.addresses);
       setAddressesLoadedForWallet(walletId);
       setAddress("");
       if (ownershipVerified) setMessage("Address saved and ownership signature verified. No transaction was sent. Refreshing live wallet data…");
-      else if (!["ethereum", "sepolia", "bnb"].includes(network)) setMessage("Public address saved for " + network + ". This address has not undergone native ownership verification.");
+      else setMessage("Address saved; ownership is not verified by this action.");
+
+      const addressStatusPrefix = ownershipVerified
+        ? "Address saved and ownership verified."
+        : "Address saved; ownership remains unverified.";
 
       // Address persistence is independent of chain refresh. A missing RPC or
       // unavailable indexer must not make a successfully saved address look unsaved.
@@ -526,28 +543,33 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
           headers: await walletAuthHeaders(accessToken),
         });
         const refreshData = await refreshResponse.json().catch(() => ({}));
+        if (!isCurrentOperation()) return;
         if (!refreshResponse.ok) {
-          setMessage("Address saved and verified. Live data refresh is unavailable: " + (refreshData.detail || "use Refresh to retry."));
+          setMessage(addressStatusPrefix + " Live data refresh is unavailable: " + (refreshData.detail || "use Refresh to retry."));
           return;
         }
         onWalletUpdated?.({ wallet: refreshData.wallet, assets: refreshData.assets || [], updates: refreshData.updates || [] });
         onTransactionsUpdated?.(refreshData.transactions || []);
         const warnings = Array.isArray(refreshData.warnings) ? refreshData.warnings : [];
         setMessage(warnings.length
-          ? "Address saved and verified. Live refresh completed with warnings: " + warnings.join(" • ")
-          : "Address saved and verified. Wallet refresh completed; confirm the displayed network and on-chain balance.");
+          ? addressStatusPrefix + " Live refresh completed with warnings: " + warnings.join(" • ")
+          : addressStatusPrefix + " Wallet refresh completed; confirm the displayed network and on-chain balance.");
       } catch (refreshError) {
-        setMessage("Address saved and verified. Live data refresh failed: " + (refreshError?.message || "use Refresh to retry."));
+        if (!isCurrentOperation()) return;
+        setMessage(addressStatusPrefix + " Live data refresh failed: " + (refreshError?.message || "use Refresh to retry."));
       }
     } catch (error) {
+      if (!isCurrentOperation()) return;
       setMessage(error.message || "Unable to connect address.");
     } finally {
-      setBusy(false);
+      if (isCurrentOperation()) setBusy(false);
     }
   };
 
   const verifyAddressOwnership = async item => {
     if (!walletId || item.local || !["ethereum", "bnb", "polygon", "sepolia"].includes(item.network)) return;
+    const operationGeneration = walletLoadGeneration.current;
+    const isCurrentOperation = () => operationGeneration === walletLoadGeneration.current;
     const key = item.network + ":" + item.address;
     setVerificationBusy(key);
     setMessage("");
@@ -587,6 +609,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       };
       if (useWalletConnect && !walletConnectProviderRef.current && walletConnectProjectId) {
         await initializeWalletConnectProvider();
+        if (!isCurrentOperation()) return;
       }
 
       // Keep old saved public addresses untouched, but replace a stale WalletConnect
@@ -604,11 +627,13 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
           try {
             await walletConnectProvider.disconnect();
           } catch {}
+          if (!isCurrentOperation()) return;
           walletConnectProviderRef.current = null;
           walletConnectListenersRef.current = null;
           walletConnectProvider = walletConnectProjectId
             ? await initializeWalletConnectProvider()
             : null;
+          if (!isCurrentOperation()) return;
         }
       }
 
@@ -620,6 +645,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
           180000,
           "WalletConnect ownership-verification connection"
         );
+        if (!isCurrentOperation()) return;
       }
       const providerCandidates = (
         expectedProviderId === "binance"
@@ -647,6 +673,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       for (const candidate of providerCandidates) {
         try {
           const accounts = await candidate.request({ method: "eth_accounts" });
+          if (!isCurrentOperation()) return;
           if (Array.isArray(accounts) && accounts.some(account =>
             String(account || "").toLowerCase() === String(item.address).toLowerCase()
           )) matchingProviders.push(candidate);
@@ -656,6 +683,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         for (const candidate of providerCandidates) {
           try {
             const accounts = await candidate.request({ method: "eth_requestAccounts" });
+            if (!isCurrentOperation()) return;
             if (Array.isArray(accounts) && accounts.some(account =>
               String(account || "").toLowerCase() === String(item.address).toLowerCase()
             )) matchingProviders.push(candidate);
@@ -692,6 +720,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       for (const candidate of matchingProviders) {
         try {
           const chainId = await readChainId(candidate);
+          if (!isCurrentOperation()) return;
           if (chainId === expectedChain) {
             provider = candidate;
             break;
@@ -711,7 +740,9 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
               method: "wallet_switchEthereumChain",
               params: [{ chainId: expectedChainHex }],
             });
+            if (!isCurrentOperation()) return;
             const switchedChain = await readChainId(candidate);
+            if (!isCurrentOperation()) return;
             observedChain = switchedChain;
             if (switchedChain === expectedChain) {
               provider = candidate;
@@ -743,6 +774,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         }
       );
       const challenge = await challengeResponse.json().catch(() => ({}));
+      if (!isCurrentOperation()) return;
       if (!challengeResponse.ok) throw new Error(challenge.detail || "Could not create an ownership challenge.");
 
       const messageHex = "0x" + Array.from(
@@ -753,6 +785,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         method: "personal_sign",
         params: [messageHex, item.address],
       });
+      if (!isCurrentOperation()) return;
       const verifyResponse = await fetch(
         apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses/verify",
         {
@@ -762,6 +795,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         }
       );
       const verified = await verifyResponse.json().catch(() => ({}));
+      if (!isCurrentOperation()) return;
       if (!verifyResponse.ok || verified.ownership_verified !== true) {
         throw new Error(verified.detail || "The wallet signature did not verify this address.");
       }
@@ -771,6 +805,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         { headers: await walletAuthHeaders(accessToken) }
       );
       const addressData = await addressResponse.json().catch(() => ({}));
+      if (!isCurrentOperation()) return;
       if (!addressResponse.ok) throw new Error(addressData.detail || "Ownership was verified, but the address list could not be refreshed.");
       const refreshedAddresses = addressData.addresses || [];
       setWalletAddresses(refreshedAddresses);
@@ -783,6 +818,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
           headers: await walletAuthHeaders(accessToken),
         });
         const refreshData = await refreshResponse.json().catch(() => ({}));
+        if (!isCurrentOperation()) return;
         if (refreshResponse.ok) {
           onWalletUpdated?.({ wallet: refreshData.wallet, assets: refreshData.assets || [], updates: refreshData.updates || [] });
           onTransactionsUpdated?.(refreshData.transactions || []);
@@ -796,12 +832,15 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         refreshWarning = " The address is verified, but live wallet refresh failed: " + (refreshError?.message || "retry refresh.");
       }
 
+      if (!isCurrentOperation()) return;
       await checkAddressBalance({ ...item, ownership_verified: true });
+      if (!isCurrentOperation()) return;
       setMessage("Wallet ownership verified by message signature. No funds were moved." + refreshWarning);
     } catch (error) {
+      if (!isCurrentOperation()) return;
       setMessage("Ownership verification was not completed: " + (error?.message || "wallet signature failed."));
     } finally {
-      setVerificationBusy("");
+      if (isCurrentOperation()) setVerificationBusy("");
     }
   };
 
