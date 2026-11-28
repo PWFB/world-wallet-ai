@@ -5,6 +5,7 @@ import { getNeonAccessToken } from "./auth-client.js";
 import { createWalletNumber, decryptMnemonic, deriveWalletAddresses, encryptMnemonic, signSolanaMessage } from "./wallet-addresses.js";
 import { filterLocalWalletVaultForAccount } from "./wallet-vault-storage.js";
 import { validateWalletCreateResponse } from "./wallet-create-response.js";
+import { validateWalletAddressAttachResponse } from "./wallet-address-attach-response.js";
 import { verifyEip1271Signature, verifyEvmMessageSignature, verifyEvmTypedDataSignature } from "./wallet-signatures.js";
 import { encodeOkxWalletCoreSelfExecution, isExpectedOkxWalletCoreDelegation, OKX_WALLETCORE_IMPLEMENTATION } from "./okx-walletcore.js";
 
@@ -405,6 +406,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
           });
           const addressData = await addressResponse.json().catch(() => ({}));
           if (!addressResponse.ok) throw new Error(addressData.detail || "Address save failed.");
+          validateWalletAddressAttachResponse(addressData, serverWalletId, addressNetwork, addressValue);
         } catch (error) {
           attachmentFailures.push(addressNetwork + ": " + (error?.message || "save failed"));
         }
