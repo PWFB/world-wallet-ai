@@ -656,4 +656,5 @@ test("Activity Trace opens real Polygon transaction hashes on Polygonscan", () =
   assert.match(source, /if \(network === "polygon"\) return evmHash \? "https:\/\/polygonscan\.com\/tx\//);
   assert.match(source, /polygon: "Polygon PoS Mainnet"/);
   assert.match(source, /networkLabel\(event\.network\)/);
+  assert.match(source, /replace\\(\\/\\[[\\\\]s-\\]\\+\\/g/);
 });
