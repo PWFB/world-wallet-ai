@@ -1334,3 +1334,46 @@ class WalletValuationSummaryTests(unittest.TestCase):
 
         self.assertEqual(connection.commits, 1)
         self.assertEqual(len(connection.updates), 1)
+
+    def test_invalid_broadcast_hash_is_rejected_before_persistence(self):
+        class Cursor:
+            def __init__(self, row):
+                self.row = row
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def __init__(self):
+                self.updates = []
+                self.commits = 0
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                return False
+            def execute(self, query, params=()):
+                normalized = " ".join(query.split())
+                if normalized.startswith("SELECT id,asset FROM transactions"):
+                    return Cursor(("tx-1", "ETH"))
+                if normalized.startswith("SELECT reserved_balance FROM assets"):
+                    return Cursor((Decimal("0.5"),))
+                if normalized.startswith("SELECT id,asset,amount,status,destination,network,tx_hash,from_address,type,reference FROM transactions"):
+                    return Cursor(("tx-1", "ETH", "0.1", "pending", "0x" + "2" * 40,
+                                   "ethereum", None, "0x" + "1" * 40, "send", "WWTX-TEST"))
+                if normalized.startswith("UPDATE transactions"):
+                    self.updates.append((normalized, params))
+                    return Cursor(None)
+                raise AssertionError("Unexpected settlement SQL: " + normalized)
+            def commit(self):
+                self.commits += 1
+
+        connection = Connection()
+        with patch.object(main, "db", return_value=connection):
+            with self.assertRaises(main.HTTPException) as raised:
+                main.settle_transaction(
+                    SimpleNamespace(transaction_id="tx-1", tx_hash="not-a-transaction-hash"),
+                    {"id": "user-1", "wallet_id": "wallet-1", "email": "user@example.test"},
+                )
+
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(connection.updates, [])
+        self.assertEqual(connection.commits, 0)

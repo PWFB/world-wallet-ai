@@ -9863,6 +9863,20 @@ def settle_transaction(request: TransactionSettleRequest,user: dict = Depends(cu
             raise HTTPException(status_code=409,detail="Transaction is not eligible for settlement")
         if existing_hash and existing_hash.lower() != tx_hash.lower():
             raise HTTPException(status_code=409,detail="Transaction already has a different broadcast hash")
+        # Reject malformed hashes and unsupported networks before persisting any
+        # client-supplied value. Once a valid hash is stored, it is deliberately
+        # non-cancellable because the wallet may already have broadcast it.
+        if network == "bitcoin":
+            if not BTC_TX_HASH_RE.fullmatch(tx_hash):
+                raise HTTPException(status_code=400,detail="Invalid Bitcoin transaction hash")
+        elif network in {"ethereum","bnb","sepolia"}:
+            if not EVM_TX_HASH_RE.fullmatch(tx_hash):
+                raise HTTPException(status_code=400,detail="Invalid EVM transaction hash")
+        elif network == "solana-devnet" and symbol == "BALMZ-SOL-DEVNET":
+            if not re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{64,100}", tx_hash):
+                raise HTTPException(status_code=400,detail="Invalid Solana transaction signature")
+        else:
+            raise HTTPException(status_code=400,detail="Unsupported settlement network")
         # Persist the externally returned hash before making any RPC call. If the
         # verifier times out or cannot find the transaction yet, the reservation
         # must remain non-cancellable and the hash must survive a page reload.
@@ -9888,15 +9902,11 @@ def settle_transaction(request: TransactionSettleRequest,user: dict = Depends(cu
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
         elif network == "bitcoin":
-            if not BTC_TX_HASH_RE.fullmatch(tx_hash):
-                raise HTTPException(status_code=400,detail="Invalid Bitcoin transaction hash")
             if not source_address and transaction_type == "withdrawal":
                 raise HTTPException(status_code=409,detail="This withdrawal has no recorded source address and cannot be settled automatically")
             source_address=source_address or wallet_network_address(user,"bitcoin")
             verification=verify_bitcoin_settlement(tx_hash,destination,abs(Decimal(amount)),source_address)
         elif network in {"ethereum","bnb","sepolia"}:
-            if not EVM_TX_HASH_RE.fullmatch(tx_hash):
-                raise HTTPException(status_code=400,detail="Invalid EVM transaction hash")
             if not source_address and transaction_type == "withdrawal":
                 raise HTTPException(status_code=409,detail="This withdrawal has no recorded source address and cannot be settled automatically")
             source_address = source_address or wallet_network_address(user,network)
