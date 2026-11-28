@@ -8,12 +8,23 @@ const featureSource = readFileSync(new URL("./FeaturePage.jsx", import.meta.url)
 const walletVaultSource = readFileSync(new URL("./WalletVault.jsx", import.meta.url), "utf8");
 const walletAddressesSource = readFileSync(new URL("./wallet-addresses.js", import.meta.url), "utf8");
 const walletAddressBalanceSource = readFileSync(new URL("./wallet-address-balance.js", import.meta.url), "utf8");
+const walletAddressAttachSource = readFileSync(new URL("./wallet-address-attach-response.js", import.meta.url), "utf8");
 const walletAddressTestsSource = readFileSync(new URL("./wallet-addresses.test.js", import.meta.url), "utf8");
 const balmzAiSource = readFileSync(new URL("./BalmzAI.jsx", import.meta.url), "utf8");
 const returnCenterSource = readFileSync(new URL("./MainnetReturnCenter.jsx", import.meta.url), "utf8");
 const aptSource = readFileSync(new URL("../../../apps/android-aptido/app/src/main/java/com/balmz/aptido/MainActivity.kt", import.meta.url), "utf8");
 import { NAVIGATION_ICONS, ROOT_SHORTCUTS, WALLET_NAVIGATION } from "./navigation.js";
 import { validateWalletListResponse } from "./wallet-list-response.js";
+
+test("imported wallet attachment validates each saved public address against the server response", () => {
+  const start = walletVaultSource.indexOf("async function attachSelectedWalletToAccount()");
+  const end = walletVaultSource.indexOf("async function verifySelectedWalletAddresses()", start);
+  const attachFlow = walletVaultSource.slice(start, end);
+  assert.match(attachFlow, /validateWalletAddressAttachResponse\(addressData, serverWalletId, addressNetwork, addressValue\)/);
+  assert.match(walletAddressAttachSource, /data\.wallet_id/);
+  assert.match(walletAddressAttachSource, /data\.address\?\.network/);
+  assert.match(walletAddressAttachSource, /data\.address\?\.address/);
+});
 
 test("transaction explorer links normalize whitespace and hyphenated network names correctly", () => {
   assert.ok(featureSource.includes('replace(/[\\s-]+/g, "_")'),
