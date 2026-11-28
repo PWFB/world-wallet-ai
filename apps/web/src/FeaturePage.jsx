@@ -192,7 +192,7 @@ function getLocalVaultReceiveAddress(walletId = "", userId = "") {
       ? entry.addresses
       : { [entry.network || "ethereum"]: entry.address };
     return Object.entries(addressSet).filter(([network, address]) =>
-      ["ethereum", "bnb", "bitcoin", "solana_mainnet", "sepolia", "solana_devnet"].includes(network) && typeof address === "string" && address.length
+      ["ethereum", "bnb", "polygon", "bitcoin", "solana_mainnet", "sepolia", "solana_devnet"].includes(network) && typeof address === "string" && address.length
     ).map(([network, address]) => ({
       network,
       address,
@@ -1361,14 +1361,16 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
                 <small>{a.label}{a.local ? " • Local vault" : ""}{["ethereum", "sepolia", "bnb", "polygon"].includes(a.network) ? (a.ownership_verified ? " • Ownership verified" : " • Not ownership-verified") : ""}</small>
                 {balance?.balance !== undefined && <small>
                   {Number(balance.balance).toLocaleString("en-US", { maximumFractionDigits: 8 })} {balance.asset}
-                  {a.ownership_verified ? " · verified wallet balance" : " · public read-only preview; verify to spend"}
+                  {a.network === "polygon"
+                    ? (a.ownership_verified ? " · verified read-only balance; Polygon transfers disabled" : " · public read-only preview; ownership proof required")
+                    : (a.ownership_verified ? " · verified wallet balance" : " · public read-only preview; verify to spend")}
                 </small>}
                 {balance?.error && <small className="feature-error">{balance.error}</small>}
               </div>
               <code>{a.address}</code>
               <div className="address-row-actions">
                 <button className="secondary" onClick={() => navigator.clipboard?.writeText(a.address)}>Copy</button>
-                {!a.local && ["ethereum", "sepolia", "bnb"].includes(a.network) && !a.ownership_verified && <button className="secondary" disabled={Boolean(verificationBusy) || busy} onClick={() => verifyAddressOwnership(a)}>{verificationBusy === key ? "Sign in wallet…" : "Verify ownership"}</button>}
+                {!a.local && ["ethereum", "sepolia", "bnb", "polygon"].includes(a.network) && !a.ownership_verified && <button className="secondary" disabled={Boolean(verificationBusy) || busy} onClick={() => verifyAddressOwnership(a)}>{verificationBusy === key ? "Sign in wallet…" : "Verify ownership"}</button>}
                 {!a.local && <button className="secondary" disabled={Boolean(balance?.loading)} onClick={() => checkAddressBalance(a)}>{balance?.loading ? "Refreshing…" : "Refresh balance"}</button>}
               </div>
             </div>;
@@ -1381,7 +1383,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       <h2>Attach a blockchain address</h2>
       {showAddressForm && <div className="feature-success">Enter a public address below. You can also select a locally generated wallet from the list above; its address is shown automatically.</div>}
       <div className="feature-grid">
-        <label>Network<select value={network} onChange={e => setNetwork(e.target.value)}><option value="ethereum">Ethereum Mainnet</option><option value="sepolia">Ethereum Sepolia (testnet)</option><option value="solana_mainnet">Solana Mainnet</option><option value="solana_devnet">Solana Devnet (testnet)</option><option value="bnb">BNB Chain</option><option value="bitcoin">Bitcoin</option></select></label>
+        <label>Network<select value={network} onChange={e => setNetwork(e.target.value)}><option value="ethereum">Ethereum Mainnet</option><option value="sepolia">Ethereum Sepolia (testnet)</option><option value="solana_mainnet">Solana Mainnet</option><option value="solana_devnet">Solana Devnet (testnet)</option><option value="bnb">BNB Chain</option><option value="polygon">Polygon PoS Mainnet</option><option value="bitcoin">Bitcoin</option></select></label>
         <label>Public address<input value={address} onChange={e => setAddress(e.target.value)} placeholder={network === "bitcoin" ? "bc1… or 1… / 3…" : network === "solana_devnet" || network === "solana_mainnet" ? "Solana Base58 public address" : "0x…"}/></label>
       </div>
       <label>Label<input value={label} onChange={e => setLabel(e.target.value)} placeholder="primary"/></label>
