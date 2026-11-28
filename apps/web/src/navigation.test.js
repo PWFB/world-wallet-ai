@@ -476,3 +476,18 @@ test("Polygon external wallet ownership verification uses chain ID 137 and Polyg
   assert.match(proofFlow, /network: item\.network, address: item\.address/);
   assert.match(proofFlow, /personal_sign/);
 });
+
+test("switching Wallets invalidates prior balance data and reloads the server-selected wallet", () => {
+  const start = featureSource.indexOf("const switchWallet = async id =>");
+  const end = featureSource.indexOf("const addAddress = async", start);
+  const switchSource = featureSource.slice(start, end);
+  assert.ok(start >= 0 && end > start, "wallet switch handler must remain present");
+  assert.match(switchSource, /balanceRequestGeneration\.current\s*\+=\s*1/);
+  assert.match(switchSource, /setAddressBalances\(\{\}\)/);
+  assert.match(switchSource, /POST/);
+  assert.match(switchSource, /\/api\/v1\/wallets\/active/);
+  assert.match(switchSource, /JSON\.stringify\(\{ wallet_id: id \}\)/);
+  assert.ok(switchSource.indexOf("await refreshActiveWallet()") < switchSource.indexOf("await loadWallets()"),
+    "switch must refresh the canonical wallet and then reload its saved addresses");
+  assert.match(switchSource, /Wallet switched\. Live balances now belong to the selected wallet/);
+});
