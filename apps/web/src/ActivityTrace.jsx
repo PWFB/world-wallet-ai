@@ -23,7 +23,7 @@ function explorerUrl(event) {
 }
 
 function networkLabel(value) {
-  const network = String(value || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  const network = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   const labels = {
     ethereum: "Ethereum Mainnet",
     bnb: "BNB Chain Mainnet",
