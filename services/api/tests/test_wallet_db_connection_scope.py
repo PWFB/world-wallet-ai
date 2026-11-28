@@ -63,7 +63,7 @@ class WalletDatabaseConnectionScopeTests(unittest.TestCase):
 
     def test_wallet_balance_rpc_runs_outside_database_connection(self):
         user = {"id": "user-1", "wallet_id": "wallet-1"}
-        addresses = {"ethereum": None, "bnb": "0x" + "1" * 40, "bitcoin": None,
+        addresses = {"ethereum": None, "bnb": "0x" + "1" * 40, "polygon": None, "bitcoin": None,
                      "sepolia": None, "solana_mainnet": None, "solana_devnet": None}
 
         def verify_bnb(_url):

@@ -1071,7 +1071,7 @@ function App() {
         if (data.wallet) setWallet(data.wallet);
         if (Array.isArray(data.assets)) setAssets(data.assets.map(asset => ({
           ...asset,
-          icon: asset.symbol.startsWith("BALMZ") ? "B" : asset.symbol === "USDT" ? "$" : asset.symbol === "ETH" ? "Ξ" : asset.symbol === "BNB" ? "◆" : "•",
+          icon: asset.symbol.startsWith("BALMZ") ? "B" : asset.symbol === "USDT" ? "$" : asset.symbol === "ETH" ? "Ξ" : asset.symbol === "BNB" ? "◆" : asset.symbol === "POL" ? "⬡" : "•",
         })));
         if (data.user) setUser(data.user);
         setApiStatus("online");
@@ -2184,6 +2184,7 @@ function App() {
   const traceNetworkLabels = {
     ethereum: "Ethereum Mainnet",
     bnb: "BNB Chain Mainnet",
+    polygon: "Polygon PoS Mainnet",
     bitcoin: "Bitcoin Mainnet",
     solana_mainnet: "Solana Mainnet",
     sepolia: "Ethereum Sepolia (testnet)",

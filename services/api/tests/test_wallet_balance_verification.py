@@ -110,6 +110,88 @@ class WalletBalanceVerificationTests(unittest.TestCase):
         self.assertTrue(eth["matches_ledger"])
         self.assertEqual(eth["addresses_checked"], 2)
 
+
+    def test_sums_verified_polygon_native_balance_and_subtracts_reservations(self):
+        connection = FakeConnection(
+            [("polygon", OWNER, True, "Polygon PoS Mainnet")],
+            [("POL", Decimal("3.5"), Decimal("0.5"))],
+        )
+        user = {"id": "user-test", "wallet_id": "wallet-test", "wallet_number": "12345678901"}
+        raw_balance = "0x" + format(int(Decimal("3.5") * (Decimal(10) ** 18)), "064x")
+        with (
+            patch.object(main, "db", return_value=FakeDB(connection)),
+            patch.object(main, "POLYGON_RPC_URL", "https://polygon-rpc.invalid"),
+            patch.object(main, "require_polygon_rpc", return_value=137) as chain_check,
+            patch.object(main, "rpc_call", return_value=raw_balance) as rpc_reader,
+            patch.object(main, "wallet_sync_token_rows", return_value=[]),
+        ):
+            result = main.wallet_balance_verification_snapshot(user)
+
+        pol = next(item for item in result["assets"] if item["asset"] == "POL")
+        self.assertTrue(pol["verified"])
+        self.assertEqual(pol["network"], "polygon")
+        self.assertEqual(pol["network_label"], "Polygon PoS Mainnet")
+        self.assertEqual(pol["chain_balance"], 3.5)
+        self.assertEqual(pol["reserved_balance"], 0.5)
+        self.assertEqual(pol["available_balance"], 3.0)
+        self.assertEqual(pol["ledger_available_balance"], 3.0)
+        self.assertTrue(pol["matches_ledger"])
+        self.assertEqual(pol["addresses_checked"], 1)
+        self.assertTrue(result["mainnet_only"])
+        self.assertEqual(result["addresses"]["polygon"]["verified_address_count"], 1)
+        attached = result["attached_addresses_detail"]["polygon"]
+        self.assertEqual(len(attached), 1)
+        self.assertTrue(attached[0]["ownership_verified"])
+        chain_check.assert_called_once_with("https://polygon-rpc.invalid")
+        rpc_reader.assert_called_once_with("https://polygon-rpc.invalid", "eth_getBalance", [OWNER, "latest"])
+
+    def test_unverified_polygon_address_is_not_counted_or_read(self):
+        connection = FakeConnection(
+            [("polygon", OWNER, False, "Pending Polygon address")],
+            [("POL", Decimal("1.0"), Decimal("0"))],
+        )
+        user = {"id": "user-test", "wallet_id": "wallet-test"}
+        with (
+            patch.object(main, "db", return_value=FakeDB(connection)),
+            patch.object(main, "POLYGON_RPC_URL", "https://polygon-rpc.invalid"),
+            patch.object(main, "require_polygon_rpc") as chain_check,
+            patch.object(main, "rpc_call") as rpc_reader,
+            patch.object(main, "wallet_sync_token_rows", return_value=[]),
+        ):
+            result = main.wallet_balance_verification_snapshot(user)
+
+        pol = next(item for item in result["assets"] if item["asset"] == "POL")
+        self.assertFalse(pol["verified"])
+        self.assertEqual(pol["status"], "no_verified_address")
+        self.assertIsNone(pol["available_balance"])
+        self.assertEqual(result["addresses"]["polygon"]["verified_address_count"], 0)
+        self.assertEqual(result["attached_addresses_detail"]["polygon"][0]["status"], "ownership_proof_required")
+        chain_check.assert_not_called()
+        rpc_reader.assert_not_called()
+
+    def test_polygon_rpc_identity_failure_does_not_promote_ledger_amount(self):
+        connection = FakeConnection(
+            [("polygon", OWNER, True, "Polygon PoS Mainnet")],
+            [("POL", Decimal("2.0"), Decimal("0"))],
+        )
+        user = {"id": "user-test", "wallet_id": "wallet-test"}
+        with (
+            patch.object(main, "db", return_value=FakeDB(connection)),
+            patch.object(main, "POLYGON_RPC_URL", "https://wrong-chain.invalid"),
+            patch.object(main, "require_polygon_rpc", side_effect=ValueError("wrong chain")),
+            patch.object(main, "rpc_call") as rpc_reader,
+            patch.object(main, "wallet_sync_token_rows", return_value=[]),
+        ):
+            result = main.wallet_balance_verification_snapshot(user)
+
+        pol = next(item for item in result["assets"] if item["asset"] == "POL")
+        self.assertFalse(pol["verified"])
+        self.assertEqual(pol["status"], "rpc_verification_failed")
+        self.assertIsNone(pol["available_balance"])
+        self.assertIsNone(pol["ledger_available_balance"])
+        self.assertIn("Polygon PoS Mainnet balance verification failed", result["warnings"])
+        rpc_reader.assert_not_called()
+
     def test_unverified_evm_address_is_not_counted_as_owned_balance(self):
         connection = FakeConnection(
             [("ethereum", OWNER, False)],
