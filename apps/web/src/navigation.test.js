@@ -309,9 +309,10 @@ test("injected wallet discovery utilities map supported chains and impose reques
 });
 
 test("wallet balance UI never converts missing provider data into a zero balance", () => {
-  assert.match(featureSource, /rawBalance = data\?\.balance/);
-  assert.match(featureSource, /Number\.isFinite\(parsedBalance\)/);
-  assert.match(featureSource, /no zero balance was assumed/);
+  assert.match(walletAddressBalanceSource, /Number\(data\.balance\)/);
+  assert.match(walletAddressBalanceSource, /Number\.isFinite\(balance\)/);
+  assert.match(walletAddressBalanceSource, /no zero balance was assumed/);
+  assert.match(featureSource, /validateWalletAddressBalanceResponse\(data/);
 });
 
 
