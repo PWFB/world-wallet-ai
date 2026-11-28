@@ -9863,6 +9863,22 @@ def settle_transaction(request: TransactionSettleRequest,user: dict = Depends(cu
             raise HTTPException(status_code=409,detail="Transaction is not eligible for settlement")
         if existing_hash and existing_hash.lower() != tx_hash.lower():
             raise HTTPException(status_code=409,detail="Transaction already has a different broadcast hash")
+        # Persist the externally returned hash before making any RPC call. If the
+        # verifier times out or cannot find the transaction yet, the reservation
+        # must remain non-cancellable and the hash must survive a page reload.
+        if not existing_hash:
+            conn.execute(
+                "UPDATE transactions SET tx_hash=%s,status='broadcast_pending' WHERE id=%s AND wallet_id=%s",
+                (tx_hash,txid,user["wallet_id"]),
+            )
+            record_wallet_audit_event(
+                conn, owner_id=user["id"], wallet_id=user["wallet_id"], actor_email=user.get("email") or ("user:" + str(user["id"])),
+                action="chain_transaction_broadcast_hash_recorded", resource="transaction", resource_id=txid,
+                network=network, reference=transaction_reference,
+                details={"asset": symbol, "tx_hash": tx_hash, "status": "broadcast_pending"},
+            )
+            conn.commit()
+            existing_hash = tx_hash
         if network == "solana-devnet" and symbol == "BALMZ-SOL-DEVNET":
             try:
                 verification = verify_solana_devnet_settlement(

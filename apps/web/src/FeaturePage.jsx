@@ -3149,6 +3149,37 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     const balmzFallback = symbol === "BALMZ-SEP" || network === "sepolia" ? "https://sepolia.etherscan.io/" : network === "bnb" ? "https://bscscan.com/" : "https://etherscan.io/tokens";
     const receiptState = transaction.receipt_state || (["confirmed", "settled"].includes(transaction.status) ? "confirmed" : transaction.status === "failed" && transaction.tx_hash ? "failed" : transaction.status === "reorged" ? "reorged" : transaction.tx_hash ? "pending" : "not_broadcast");
     const receiptLabel = receiptState === "confirmed" ? "Verified on-chain" : receiptState === "failed" ? "Failed on-chain" : receiptState === "reorged" ? "Reorganisation detected" : receiptState === "pending" ? "Waiting for chain confirmation" : "No blockchain receipt";
+    const retryTransactionVerification = async () => {
+      if (!transaction.id || !transaction.tx_hash || toolBusy) return;
+      setToolBusy(true);
+      setMessage("");
+      try {
+        const response = await fetch(apiBaseUrl + "/api/v1/transactions/settle", {
+          method: "POST",
+          headers: { ...(await walletAuthHeaders(accessToken)), "Content-Type": "application/json" },
+          body: JSON.stringify({ transaction_id: transaction.id, tx_hash: transaction.tx_hash }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not verify this transaction yet.");
+        const verified = data.status === "confirmed";
+        setFocusedTransaction?.({
+          ...transaction,
+          status: verified ? "settled" : data.status || "broadcast_pending",
+          receipt_state: verified ? "confirmed" : "pending",
+          tx_hash: data.tx_hash || transaction.tx_hash,
+          confirmations: data.confirmations ?? transaction.confirmations ?? 0,
+          block_height: data.block_height ?? transaction.block_height,
+        });
+        await loadTransactionHistory({ offset: 0, append: false });
+        setMessage(verified
+          ? "The transaction hash was independently verified on-chain."
+          : "The transaction hash is saved, but chain confirmation is still pending. Do not submit the transfer again.");
+      } catch (error) {
+        setMessage(error?.message || "Transaction verification is temporarily unavailable. The saved hash and reservation remain pending.");
+      } finally {
+        setToolBusy(false);
+      }
+    };
     return <section className="content feature-content transaction-detail-view">
       <div className="page-heading"><div><button className="back-btn" onClick={() => setFocusedTransaction?.(null)}>← Back to transaction history</button><p className="eyebrow">TRANSACTION DETAILS</p><h1>{transaction.type || "Transfer"}</h1><p className="muted">{symbol} · {transaction.status || "Recorded"}</p></div>
         <div className="page-actions">{explorerUrl && <a className="primary explorer-button" href={explorerUrl} target="_blank" rel="noopener noreferrer">View on {explorerName} ↗</a>}</div>
@@ -3171,6 +3202,8 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
         <div className="token-explorer-row"><div><b>On-chain transaction receipt</b><small>{receiptLabel}{transaction.confirmations ? " · " + Number(transaction.confirmations).toLocaleString() + " confirmations" : ""}{transaction.block_height != null ? " · Block " + Number(transaction.block_height).toLocaleString() : ""}</small></div>
           {explorerUrl ? <a href={explorerUrl} target="_blank" rel="noopener noreferrer">Open receipt on {explorerName} ↗</a> : <span>Receipt link unavailable</span>}
         </div>
+        {transaction.status === "broadcast_pending" && transaction.tx_hash && <div className="token-explorer-row"><div><b>Verification recovery</b><small>The hash is saved. Retry checks the same transaction; it does not broadcast or send funds again.</small></div><button type="button" className="secondary" disabled={toolBusy} onClick={retryTransactionVerification}>{toolBusy ? "Checking…" : "Retry on-chain verification"}</button></div>}
+        
         {transaction.reference && <div className="security-note">World Wallet AI receipt reference: <code>{transaction.reference}</code>. The explorer is the source for the blockchain receipt and token transfer logs; this reference links the record inside wallet history.</div>}
         {tokenUrl && <div className="token-explorer-row"><div><b>Token contract explorer</b><small>Open the token contract on the same network as this transaction.</small></div><a href={tokenUrl} target="_blank" rel="noopener noreferrer">Open token contract ↗</a></div>}
         {explorerUrl ? <div className="security-note">Explorer lookup is read-only and opens this transaction on its recorded network. Pending, failed, or reorged records are not shown as confirmed.</div> : <div className="security-note">No compatible explorer link is available because the transaction hash or network is missing. Check the original record before assuming a blockchain transfer occurred.</div>}
