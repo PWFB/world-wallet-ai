@@ -1868,13 +1868,25 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     const initialLocalAddresses = getLocalReceiveAddresses(activeWalletId, accountUserId);
     setAddresses(initialLocalAddresses);
     const loadAddresses = async () => {
+      if (!activeWalletId) {
+        setAddresses(initialLocalAddresses);
+        setAddressMessage("Select an active wallet before loading receiving addresses.");
+        return;
+      }
       try {
-        const response = await fetch(apiBaseUrl + "/api/v1/wallet/addresses", {
+        const response = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(activeWalletId) + "/addresses", {
           headers: await walletAuthHeaders(accessToken),
         });
-        const { ok, data } = { ok: response.ok, data: await response.json() };
+        const data = await response.json();
         if (cancelled) return;
-        const serverAddresses = ok && Array.isArray(data.addresses) ? data.addresses : [];
+        if (!response.ok) throw new Error(data.detail || "Unable to load addresses for the selected wallet.");
+        if (String(data.wallet_id || "") !== String(activeWalletId)) {
+          throw new Error("The address response belongs to a different wallet. No server addresses were displayed.");
+        }
+        if (!Array.isArray(data.addresses)) {
+          throw new Error("The selected wallet returned an invalid address list. Retry the address refresh.");
+        }
+        const serverAddresses = data.addresses.filter(item => item && typeof item.address === "string" && item.address.trim() && typeof item.network === "string" && item.network.trim());
         const freshLocalAddresses = getLocalReceiveAddresses(activeWalletId, accountUserId);
         const combined = [...freshLocalAddresses, ...serverAddresses].filter((item, index, all) =>
           item?.address && item?.network &&
