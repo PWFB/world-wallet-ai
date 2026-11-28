@@ -1505,6 +1505,8 @@ function BalmzDeliveryAdminPanel({ accessToken, apiBaseUrl }) {
 
 export default function FeaturePage({ accountName = "", accountEmail = "", selectedAsset, selectedCoin, setSelectedCoin, walletCoinCatalog, marketPrices = {}, marketPricesUpdatedAt, marketPricesError, marketPricesLoading = false, refreshMarketPrices, focusedTransaction, setFocusedTransaction, active, wallet, walletBalanceText = null, walletBalanceCaption = "", unpricedAssets = [], walletRefreshMessage = "", syncedBalanceAssets = [], syncedBalanceNetworks = [], assets, activity, accessToken, apiBaseUrl, setActive, onTransactionsUpdated, onWalletUpdated, accountUserId = "" }) {
   const activeWalletId = String(wallet?.wallet_id || wallet?.id || wallet?.walletId || "");
+  const activeWalletContextRef = useRef(activeWalletId);
+  activeWalletContextRef.current = activeWalletId;
   const [asset, setAsset] = useState(selectedAsset || assets[0]?.symbol || "BALMZ");
   const [marketSearch, setMarketSearch] = useState("");
   const [presaleStatus, setPresaleStatus] = useState(null);
@@ -1905,20 +1907,20 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
 
   async function loadTransactionHistory({ offset = 0, append = false } = {}) {
     const requestGeneration = ++historyRequestGenerationRef.current;
-    const requestedWalletId = activeWalletId;
+    const requestedWalletId = activeWalletContextRef.current;
     if (!accessToken) {
       setHistoryTransactions([]);
       setHistoryPagination({ limit: 50, offset: 0, total: 0, has_more: false, next_offset: null });
       setHistoryError("Sign in to load transaction history.");
       setHistoryBusy(false);
-      return;
+      return false;
     }
     if (!requestedWalletId) {
       setHistoryTransactions([]);
       setHistoryPagination({ limit: 50, offset: 0, total: 0, has_more: false, next_offset: null });
       setHistoryError("Select an active wallet to load transaction history.");
       setHistoryBusy(false);
-      return;
+      return false;
     }
     setHistoryBusy(true);
     setHistoryError("");
@@ -1928,8 +1930,8 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
         cache: "no-store",
       });
       const data = await response.json();
-      if (requestGeneration !== historyRequestGenerationRef.current) return;
-      if (requestedWalletId !== activeWalletId) return;
+      if (requestGeneration !== historyRequestGenerationRef.current) return false;
+      if (requestedWalletId !== activeWalletContextRef.current) return false;
       if (!response.ok) throw new Error(data.detail || "Could not load transaction history.");
       if (!Array.isArray(data.transactions)) {
         throw new Error("The transaction service returned an invalid history list. No empty history was assumed.");
@@ -1959,7 +1961,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
           time: Number.isFinite(parsedTime) ? new Date(parsedTime).toLocaleString() : "Time unavailable",
         };
       });
-      if (requestGeneration !== historyRequestGenerationRef.current || requestedWalletId !== activeWalletId) return;
+      if (requestGeneration !== historyRequestGenerationRef.current || requestedWalletId !== activeWalletContextRef.current) return false;
       setHistoryTransactions(previous => append ? [...previous, ...rows.filter(row => !previous.some(old => String(old.id) === String(row.id)))] : rows);
       setHistoryPagination({
         limit: rawPagination.limit,
@@ -1968,14 +1970,75 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
         has_more: rawPagination.has_more,
         next_offset: rawPagination.next_offset,
       });
+      return true;
     } catch (error) {
-      if (requestGeneration === historyRequestGenerationRef.current && requestedWalletId === activeWalletId) {
+      if (requestGeneration === historyRequestGenerationRef.current && requestedWalletId === activeWalletContextRef.current) {
         setHistoryError(error.message || "Could not load transaction history.");
       }
+      return false;
     } finally {
-      if (requestGeneration === historyRequestGenerationRef.current && requestedWalletId === activeWalletId) {
+      if (requestGeneration === historyRequestGenerationRef.current && requestedWalletId === activeWalletContextRef.current) {
         setHistoryBusy(false);
       }
+    }
+  }
+
+  async function syncDepositHistory() {
+    const requestedWalletId = activeWalletContextRef.current;
+    const requestedAsset = String(asset || "").toUpperCase();
+    const requestedNetwork = receiveNetwork;
+    if (!accessToken) {
+      setSyncMessage("Sign in to sync verified incoming transaction history.");
+      return;
+    }
+    if (!requestedWalletId) {
+      setSyncMessage("Select an active wallet before syncing incoming transaction history.");
+      return;
+    }
+
+    setSyncBusy(true);
+    setSyncMessage("");
+    try {
+      const response = await fetch(apiBaseUrl + "/api/v1/transactions/sync", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + accessToken },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (requestedWalletId !== activeWalletContextRef.current) return;
+      if (!response.ok) throw new Error(data.detail || "Verified wallet transaction sync failed.");
+      if (!Array.isArray(data.imported) || !Array.isArray(data.transactions)) {
+        throw new Error("The transaction sync response was incomplete. Deposit status remains unchanged.");
+      }
+
+      onTransactionsUpdated?.(data.transactions);
+      if (data.wallet && Array.isArray(data.assets)) {
+        onWalletUpdated?.({ wallet: data.wallet, assets: data.assets, updates: data.updates || [] });
+      }
+      const historyLoaded = await loadTransactionHistory({ offset: 0, append: false });
+      if (requestedWalletId !== activeWalletContextRef.current) return;
+
+      const incomingMatches = data.imported.filter(item =>
+        String(item?.type || "").toLowerCase() === "received" &&
+        String(item?.asset || "").toUpperCase() === requestedAsset &&
+        (requestedNetwork === "all" || String(item?.network || "").trim().toLowerCase().replace(/[\s-]+/g, "_") === String(requestedNetwork).trim().toLowerCase().replace(/[\s-]+/g, "_"))
+      );
+      const warnings = Array.isArray(data.warnings) ? data.warnings.filter(Boolean) : [];
+      const summary = incomingMatches.length
+        ? "Sync returned " + incomingMatches.length + " incoming " + requestedAsset + " record(s) for the selected network filter. Review each saved status and confirmation count below."
+        : "Sync completed without returning a matching incoming " + requestedAsset + " record for this filter. This does not prove that no deposit exists; check the transaction hash and retry after the chain scan catches up.";
+      const messages = [];
+      if (data.status === "synced_with_warnings" || warnings.length) {
+        messages.push("PARTIAL SYNC — " + (warnings.length ? warnings.join(" • ") : "one or more network scans returned warnings."));
+      }
+      messages.push(summary);
+      if (!historyLoaded) messages.push("The scan completed, but saved incoming history could not be reloaded. Use the history Retry control.");
+      setSyncMessage(messages.join(" "));
+    } catch (error) {
+      if (requestedWalletId === activeWalletContextRef.current) {
+        setSyncMessage(error?.message || "Verified incoming transaction sync failed. Deposit status remains unchanged.");
+      }
+    } finally {
+      if (requestedWalletId === activeWalletContextRef.current) setSyncBusy(false);
     }
   }
 
@@ -3165,7 +3228,11 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
           <h3>Step 2 · Send from the source wallet</h3>
           <p className="muted">Open the wallet or exchange holding your funds, choose the same asset and network, paste the copied address, and review the address and network carefully before confirming.</p>
           <h3>Step 3 · Verify the transaction</h3>
-          <div className="wallet-network-check"><span>i</span><div><b>Deposit status is not yet independently tracked here</b><small>This screen does not mark a deposit as complete. Check the transaction hash on the correct network explorer and wait for confirmations.</small></div></div>
+          <div className="wallet-network-check"><span>i</span><div><b>Sync incoming on-chain activity</b><small>Sync scans ownership-verified wallet addresses and saves real incoming/outgoing transaction observations, receipt status and confirmation counts. A successful sync request alone does not confirm a deposit.</small></div></div>
+          <button type="button" className="secondary" onClick={syncDepositHistory} disabled={syncBusy || !accessToken || !activeWalletId}>
+            {syncBusy ? "Syncing verified wallet addresses…" : "↻ Sync incoming transaction history"}
+          </button>
+          {syncMessage && <div role="status" className={/failed|unavailable|warning|partial|could not|incomplete/i.test(syncMessage) ? "feature-error" : "feature-success"}>{syncMessage}</div>}
           {asset === "BALMZ-SOL-DEVNET" && <article className="panel wallet-review-card" aria-labelledby="solana-devnet-deposit-verification">
             <span className="feature-kicker">SOLANA DEVNET TEST FLOW</span>
             <h3 id="solana-devnet-deposit-verification">Verify a BALMZ Devnet deposit</h3>
