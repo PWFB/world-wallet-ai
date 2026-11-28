@@ -517,6 +517,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
               setMessage("Address saved, but ownership is not verified. Connect the matching wallet on the selected network and retry to sign the verification message.");
             }
           } catch (signError) {
+            if (!isCurrentOperation()) return;
             setMessage("Address saved but not ownership-verified: " + (signError?.message || "wallet signature was not completed."));
           }
         } else {
@@ -550,6 +551,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
           ? "Address saved and verified. Live refresh completed with warnings: " + warnings.join(" • ")
           : "Address saved and verified. Wallet refresh completed; confirm the displayed network and on-chain balance.");
       } catch (refreshError) {
+        if (!isCurrentOperation()) return;
         setMessage("Address saved and verified. Live data refresh failed: " + (refreshError?.message || "use Refresh to retry."));
       }
     } catch (error) {
@@ -603,6 +605,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       };
       if (useWalletConnect && !walletConnectProviderRef.current && walletConnectProjectId) {
         await initializeWalletConnectProvider();
+        if (!isCurrentOperation()) return;
       }
 
       // Keep old saved public addresses untouched, but replace a stale WalletConnect
@@ -620,11 +623,13 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
           try {
             await walletConnectProvider.disconnect();
           } catch {}
+          if (!isCurrentOperation()) return;
           walletConnectProviderRef.current = null;
           walletConnectListenersRef.current = null;
           walletConnectProvider = walletConnectProjectId
             ? await initializeWalletConnectProvider()
             : null;
+          if (!isCurrentOperation()) return;
         }
       }
 
