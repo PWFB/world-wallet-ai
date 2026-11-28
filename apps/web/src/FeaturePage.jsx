@@ -2159,6 +2159,9 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
 
       const isLiveEvm = ["ethereum", "bnb", "sepolia"].includes(network) && ["ETH", "BNB", "USDT", "USDT-BNB", "BALMZ", "BALMZ-BNB", "BALMZ-SEP"].includes(asset);
       const isLiveBitcoin = network === "bitcoin" && asset === "BTC";
+      if (endpoint.includes("/transfers") && !isLiveEvm && !isLiveBitcoin) {
+        throw new Error(`Live ${network} transfers for ${asset} are not available yet. No transfer request was created and no funds were moved.`);
+      }
       if (isLiveEvm && !(okxProvider || window.binancew3w?.ethereum || window.ethereum || window.okxwallet)) throw new Error("Open BALMZ AI in a compatible EVM wallet browser (such as Binance, OKX or MetaMask) before sending. No transaction will be recorded without an approved signer.");
       if (isLiveBitcoin && !window.unisat) throw new Error("Connect a compatible external Bitcoin wallet to send live BTC. No transaction will be recorded without a signer.");
       const evmNetwork = ["ethereum", "bnb", "sepolia"].includes(network);

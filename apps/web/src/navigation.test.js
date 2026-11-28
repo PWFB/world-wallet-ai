@@ -427,6 +427,15 @@ test("WalletVault follows the active server wallet instead of retaining a local-
   assert.match(walletVaultSource, /This imported wallet is local-only until attached/);
 });
 
+test("Send rejects assets and networks without a live signer path before creating a transfer request", () => {
+  const submitStart = featureSource.indexOf("async function submit(endpoint)");
+  const submitEnd = featureSource.indexOf('if (active === "Return to OKX")', submitStart);
+  const submitSource = featureSource.slice(submitStart, submitEnd);
+  assert.match(submitSource, /endpoint\.includes\("\/transfers"\) && !isLiveEvm && !isLiveBitcoin/);
+  assert.match(submitSource, /No transfer request was created and no funds were moved/);
+  assert.ok(submitSource.indexOf("!isLiveEvm && !isLiveBitcoin") < submitSource.indexOf('fetch(apiBaseUrl + endpoint'));
+});
+
 test("Wallets address balance refresh is bounded and leaves timed-out data unavailable", () => {
   assert.ok(featureSource.includes("WALLET_ADDRESS_BALANCE_TIMEOUT_MS = 20000"));
   assert.ok(featureSource.includes("async function fetchWalletAddressBalanceWithTimeout"));
@@ -434,7 +443,10 @@ test("Wallets address balance refresh is bounded and leaves timed-out data unava
   const timeoutHelperStart = featureSource.indexOf("async function fetchWalletAddressBalanceWithTimeout");
   const timeoutHelperEnd = featureSource.indexOf("async function walletAuthHeaders", timeoutHelperStart);
   const timeoutHelper = featureSource.slice(timeoutHelperStart, timeoutHelperEnd);
-  assert.match(timeoutHelper, /await fetch\(url[\\s\\S]*?await response\.json\(\)/);
+  const fetchPosition = timeoutHelper.indexOf("await fetch(url");
+  const parsePosition = timeoutHelper.indexOf("await response.json()");
+  assert.ok(fetchPosition >= 0 && parsePosition > fetchPosition,
+    "the 20-second timeout must remain active through response-body parsing");
   assert.match(timeoutHelper, /return \{ response, data \}/);
   assert.match(featureSource, /Wallet address balance request timed out after 20 seconds/);
   const start = featureSource.indexOf("const checkAddressBalance = async item =>");
