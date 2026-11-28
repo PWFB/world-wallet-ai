@@ -2008,7 +2008,7 @@ def valid_bitcoin_address(address: str) -> bool:
 
 def valid_destination_for_network(address: str, network: str) -> bool:
     value = address.strip()
-    if network in {"ethereum", "bnb"}:
+    if network in {"ethereum", "bnb", "polygon"}:
         return valid_evm_address(value)
     if network == "bitcoin":
         return valid_bitcoin_address(value)
@@ -8379,10 +8379,12 @@ def _inspect_evm_address(address, network, rpc):
             require_ethereum_mainnet_rpc(rpc)
         elif network == "bnb":
             require_bnb_rpc(rpc)
+        elif network == "polygon":
+            require_polygon_rpc(rpc)
         raw_balance = rpc_call(rpc, "eth_getBalance", [address, "latest"])
         block_number = _hex_int(rpc_call(rpc, "eth_blockNumber", []))
         balance = int(raw_balance or "0x0", 16) / 10**18
-        native_symbol = "BNB" if network == "bnb" else "ETH-SEP" if network == "sepolia" else "ETH"
+        native_symbol = "BNB" if network == "bnb" else "POL" if network == "polygon" else "ETH-SEP" if network == "sepolia" else "ETH"
         balance_basis = (
             "Latest Sepolia testnet balance; test ETH has no mainnet value."
             if network == "sepolia"
@@ -8403,7 +8405,7 @@ def _inspect_evm_address(address, network, rpc):
                 ).fetchall()
             for symbol, name, contract, decimals in tokens:
                 try:
-                    token_decimals = verified_erc20_decimals(rpc, contract, network, chain_checked=True) if network == "bnb" else int(decimals)
+                    token_decimals = verified_erc20_decimals(rpc, contract, network, chain_checked=True) if network in {"bnb", "polygon"} else int(decimals)
                     value = erc20_balance(rpc, contract, address, token_decimals)
                     display_name = "Binance-Peg BSC-USD" if network == "bnb" and str(contract).lower() == BSC_USDT_MAINNET_CONTRACT.lower() else name
                     result["tokens"].append({
@@ -8413,7 +8415,7 @@ def _inspect_evm_address(address, network, rpc):
                 except Exception:
                     result["tokens"].append({
                         "symbol": symbol, "name": name, "contract_address": contract,
-                        "decimals": None if network == "bnb" else int(decimals), "on_chain_balance": None, "available_balance": None,
+                        "decimals": None if network in {"bnb", "polygon"} else int(decimals), "on_chain_balance": None, "available_balance": None,
                         "status": "unavailable",
                     })
         return result
@@ -8607,8 +8609,8 @@ def inspect_wallet_address(request: AddressInspectRequest, user: dict = Depends(
             raise
         except Exception as exc:
             raise HTTPException(status_code=503, detail="Bitcoin balance lookup failed") from exc
-    rpc = {"ethereum": ETH_RPC_URL, "bnb": BSC_RPC_URL, "sepolia": SEPOLIA_RPC_URL}.get(network)
-    if network not in {"ethereum", "bnb", "sepolia"}:
+    rpc = {"ethereum": ETH_RPC_URL, "bnb": BSC_RPC_URL, "polygon": POLYGON_RPC_URL, "sepolia": SEPOLIA_RPC_URL}.get(network)
+    if network not in {"ethereum", "bnb", "polygon", "sepolia"}:
         raise HTTPException(status_code=400, detail="Unsupported network")
     if not rpc:
         raise HTTPException(status_code=503, detail=f"{network.title()} RPC is not configured")
