@@ -294,7 +294,7 @@ test("Binance Web3 Wallet can be selected as a mainnet deposit recipient", () =>
   assert.match(featureSource, /window\.binancew3w\?\.ethereum/);
   assert.match(featureSource, /does not initiate a transfer/);
   assert.match(featureSource, /eth_sendTransaction/);
-  assert.match(featureSource, /ownership_verified !== true/);
+  assert.match(featureSource, /ownership_verified === true/);
 });
 
 
@@ -373,7 +373,7 @@ test("Binance-linked ownership stays Binance-only while OKX accepts matching Wal
   assert.match(verifyFlow, /if \(useWalletConnect && walletConnectProvider && !walletConnectProvider\.session\)/);
   assert.match(verifyFlow, /Open World Wallet AI inside Binance Wallet's DApp browser/);
   assert.match(verifyFlow, /WalletConnect QR or OKX Wallet's DApp browser/);
-  assert.match(verifyFlow, /ownership_verified !== true/);
+  assert.match(verifyFlow, /verified\.ownership_verified !== true/);
 });
 
 
@@ -754,4 +754,19 @@ test("Receive and Deposit load addresses only from the selected wallet and rejec
   assert.match(loader, /if \(!Array\.isArray\(data\.addresses\)\)/);
   assert.doesNotMatch(loader, /\/api\/v1\/wallet\/addresses/);
   assert.match(loader, /getLocalReceiveAddresses\(activeWalletId, accountUserId\)/);
+});
+
+
+test("Receive and Deposit show ownership verification before users rely on a receiving address", () => {
+  const depositStart = featureSource.indexOf('if (active === "Deposit")');
+  const receiveStart = featureSource.indexOf('if (active === "Receive")', depositStart);
+  const receiveEnd = featureSource.indexOf('if (active === "Send" || active === "Withdraw")', receiveStart);
+  const depositFlow = featureSource.slice(depositStart, receiveStart);
+  const receiveFlow = featureSource.slice(receiveStart, receiveEnd);
+  for (const flow of [depositFlow, receiveFlow]) {
+    assert.match(flow, /item\.ownership_verified === true/);
+    assert.match(flow, /Ownership verified · eligible for verified deposit sync/);
+    assert.match(flow, /Ownership not verified by server · this address is not included in verified deposit sync/);
+  }
+  assert.match(featureSource, /ownership_verified === true/);
 });
