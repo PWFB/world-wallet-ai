@@ -687,3 +687,34 @@ test("Deposit can sync verified incoming chain activity and reload history witho
   assert.match(depositFlow, /Sync incoming transaction history/);
   assert.match(depositFlow, /A successful sync request alone does not confirm a deposit/);
 });
+
+
+test("Transactions sync and settlement use refreshed wallet auth and ignore stale wallet responses", () => {
+  const start = featureSource.indexOf('if (active === "Transactions")');
+  const end = featureSource.indexOf('const refreshPortfolioBalances = async', start);
+  const source = featureSource.slice(start, end);
+  assert.ok(start >= 0 && end > start, "Transactions view and actions must remain present");
+
+  const settleStart = source.indexOf("async function settleTransaction(transaction)");
+  const syncStart = source.indexOf("async function syncTransactions()", settleStart);
+  const viewStart = source.indexOf("return <section className=", syncStart);
+  const settle = source.slice(settleStart, syncStart);
+  const sync = source.slice(syncStart, viewStart);
+
+  assert.match(settle, /const requestedWalletId = activeWalletContextRef\.current/);
+  assert.match(settle, /const actionGeneration = \+\+transactionActionGenerationRef\.current/);
+  assert.match(settle, /headers: await walletAuthHeaders\(accessToken, \{ "Content-Type": "application\/json" \}\)/);
+  assert.match(settle, /requestedWalletId !== activeWalletContextRef\.current/);
+  assert.match(settle, /typeof data\.status !== "string"/);
+  assert.match(settle, /await loadTransactionHistory\(\{ offset: 0, append: false \}\)/);
+  assert.doesNotMatch(settle, /Authorization: "Bearer " \+ accessToken/);
+
+  assert.match(sync, /const requestedWalletId = activeWalletContextRef\.current/);
+  assert.match(sync, /const actionGeneration = \+\+transactionActionGenerationRef\.current/);
+  assert.match(sync, /headers: await walletAuthHeaders\(accessToken\)/);
+  assert.match(sync, /requestedWalletId !== activeWalletContextRef\.current/);
+  assert.match(sync, /!Array\.isArray\(data\.imported\) \|\| !Array\.isArray\(data\.transactions\)/);
+  assert.match(sync, /await loadTransactionHistory\(\{ offset: 0, append: false \}\)/);
+  assert.match(sync, /if \(actionGeneration === transactionActionGenerationRef\.current\) setSyncBusy\(false\)/);
+  assert.doesNotMatch(sync, /Authorization: "Bearer " \+ accessToken/);
+});
