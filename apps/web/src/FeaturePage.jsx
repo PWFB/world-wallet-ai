@@ -247,18 +247,20 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         setWalletAddresses([]);
         setAddressesLoadedForWallet("");
       }
-      return;
+      return true;
     }
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(id) + "/addresses", { headers: await walletAuthHeaders(accessToken) });
       const data = await response.json();
-      if (generation !== walletLoadGeneration.current) return;
+      if (generation !== walletLoadGeneration.current) return false;
       setWalletAddresses(response.ok ? (data.addresses || []) : []);
       setAddressesLoadedForWallet(response.ok ? id : "");
+      return response.ok;
     } catch {
-      if (generation !== walletLoadGeneration.current) return;
+      if (generation !== walletLoadGeneration.current) return false;
       setWalletAddresses([]);
       setAddressesLoadedForWallet("");
+      return false;
     }
   };
 
@@ -278,20 +280,23 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/wallets", { headers: await walletAuthHeaders(accessToken) });
       const data = await response.json();
-      if (generation !== walletLoadGeneration.current) return;
+      if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
       if (!response.ok) throw new Error(data.detail || "Unable to load wallets.");
       const nextWallets = Array.isArray(data.wallets) ? data.wallets : [];
       setWallets(nextWallets);
       const activeId = data.active_wallet_id || nextWallets.find(w => w.active)?.id || "";
       setWalletId(activeId);
-      await loadAddresses(activeId, generation);
+      const addressesLoaded = await loadAddresses(activeId, generation);
+      if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
+      return { loaded: true, stale: false, addressesLoaded };
     } catch (error) {
-      if (generation !== walletLoadGeneration.current) return;
+      if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
       setWallets([]);
       setWalletId("");
       setWalletAddresses([]);
       setAddressesLoadedForWallet("");
       setMessage(error.message || "Unable to load wallets.");
+      return { loaded: false, stale: false, addressesLoaded: false, error: error.message || "Unable to load wallets." };
     } finally {
       if (generation === walletLoadGeneration.current) setBusy(false);
     }
@@ -453,9 +458,15 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       // Always read the server's canonical active_wallet_id and the selected
       // wallet's saved addresses after a successful activation, even if RPC is down.
       if (!isCurrentSwitch()) return;
-      await loadWallets();
+      const reloadResult = await loadWallets();
       if (!isCurrentSwitch()) return;
-      setMessage("Wallet switched. The selected wallet is active." + refreshWarning);
+      if (!reloadResult?.loaded) {
+        setMessage("The server accepted the wallet switch, but the active wallet list could not be reloaded. Retry the Wallets refresh before continuing.");
+      } else if (!reloadResult.addressesLoaded) {
+        setMessage("Wallet switched and the active profile is confirmed, but its saved addresses could not be loaded. Retry the address refresh." + refreshWarning);
+      } else {
+        setMessage("Wallet switched. The selected wallet is active." + refreshWarning);
+      }
     } catch (error) {
       if (isCurrentSwitch()) setMessage(error.message || "Unable to switch wallet.");
     } finally {
