@@ -2357,13 +2357,20 @@ def sync_evm_native_transactions(user, url: str, network: str, wallet_address=No
             require_sepolia_rpc(url)
         elif network == "bnb":
             require_bnb_rpc(url)
+        elif network == "polygon":
+            require_polygon_rpc(url)
         latest = evm_block_number(url)
         if latest is None:
             return [], "latest block unavailable"
 
         lookback = max(1, min(int(os.getenv("WORLD_WALLET_EVM_NATIVE_TX_LOOKBACK_BLOCKS", "100")), 500))
         source = network + ":native:" + sha(wallet_address.lower())[:16]
-        native_asset = "ETH" if network == "ethereum" else ("BNB" if network == "bnb" else "ETH-SEP" if network == "sepolia" else network.upper())
+        native_asset = (
+            "ETH" if network == "ethereum" else
+            "BNB" if network == "bnb" else
+            "POL" if network == "polygon" else
+            "ETH-SEP" if network == "sepolia" else network.upper()
+        )
         wallet_lower = wallet_address.lower()
         reorg_overlap = max(1, min(int(os.getenv("WORLD_WALLET_SYNC_REORG_OVERLAP", "6")), 20))
         required = max(1, min(int(os.getenv("WORLD_WALLET_EVM_CONFIRMATIONS", "3")), 100))
@@ -7295,6 +7302,7 @@ def sync_transactions(user: dict = Depends(current_user)):
     evm_networks = (
         (ETH_RPC_URL, "ethereum"),
         (BSC_RPC_URL, "bnb"),
+        (POLYGON_RPC_URL, "polygon"),
         (SEPOLIA_RPC_URL, "sepolia"),
     )
     for rpc_url, network in evm_networks:
@@ -7309,6 +7317,8 @@ def sync_transactions(user: dict = Depends(current_user)):
                 require_ethereum_mainnet_rpc(rpc_url)
             elif network == "bnb":
                 require_bnb_rpc(rpc_url)
+            elif network == "polygon":
+                require_polygon_rpc(rpc_url)
             else:
                 require_sepolia_rpc(rpc_url)
         except Exception:
