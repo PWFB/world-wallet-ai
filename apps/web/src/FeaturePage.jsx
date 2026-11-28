@@ -1544,6 +1544,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
   const [okxAccount, setOkxAccount] = useState("");
   const [okxChainId, setOkxChainId] = useState(null);
   const [syncBusy, setSyncBusy] = useState(false);
+  const transactionActionGenerationRef = useRef(0);
   const [syncMessage, setSyncMessage] = useState("");
   const [historyTransactions, setHistoryTransactions] = useState([]);
   const [historyPagination, setHistoryPagination] = useState({ limit: 50, offset: 0, total: 0, has_more: false, next_offset: null });
@@ -3441,6 +3442,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     });
     async function settleTransaction(transaction) {
       const requestedWalletId = activeWalletContextRef.current;
+      const actionGeneration = ++transactionActionGenerationRef.current;
       if (!accessToken || !requestedWalletId || !transaction?.id) {
         setSyncMessage("Sign in and select the owning wallet before verifying settlement.");
         return;
@@ -3489,12 +3491,13 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
           setSyncMessage(error.message || "Settlement verification failed.");
         }
       } finally {
-        if (requestedWalletId === activeWalletContextRef.current) setSyncBusy(false);
+        if (actionGeneration === transactionActionGenerationRef.current) setSyncBusy(false);
       }
     }
 
     async function syncTransactions() {
       const requestedWalletId = activeWalletContextRef.current;
+      const actionGeneration = ++transactionActionGenerationRef.current;
       if (!accessToken || !requestedWalletId) {
         setSyncMessage("Sign in and select an active wallet before syncing transactions.");
         return;
