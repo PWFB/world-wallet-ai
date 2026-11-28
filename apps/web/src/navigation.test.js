@@ -811,3 +811,13 @@ test("wallet creation validates the canonical server wallet before linking local
   assert.match(helper, /wallet\.active !== true/);
   assert.match(helper, /wallet_number/);
 });
+
+test("imported wallet attachment validates canonical server profile before linking local vault entry", () => {
+  const start = walletVaultSource.indexOf("async function attachSelectedWalletToAccount()");
+  const end = walletVaultSource.indexOf("async function verifySelectedWalletAddresses()", start);
+  const attach = walletVaultSource.slice(start, end);
+  assert.match(attach, /validateWalletCreateResponse\(profile, entry\.name \|\| "Imported wallet"\)/);
+  assert.match(attach, /const serverWalletId = createdWallet\.id/);
+  assert.match(attach, /const serverWalletNumber = createdWallet\.walletNumber/);
+  assert.doesNotMatch(attach, /profile\.wallet\?\.wallet_number \|\| entry\.walletNumber/);
+});

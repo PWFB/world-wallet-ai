@@ -392,9 +392,9 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
       });
       const profile = await profileResponse.json().catch(() => ({}));
       if (!profileResponse.ok) throw new Error(profile.detail || "Wallet profile request failed.");
-      const serverWalletId = profile.wallet?.id;
-      if (!serverWalletId) throw new Error("The API did not return a wallet ID.");
-      const serverWalletNumber = String(profile.wallet?.wallet_number || entry.walletNumber);
+      const createdWallet = validateWalletCreateResponse(profile, entry.name || "Imported wallet");
+      const serverWalletId = createdWallet.id;
+      const serverWalletNumber = createdWallet.walletNumber;
       const attachmentFailures = [];
       for (const [addressNetwork, addressValue] of addressPairs) {
         try {
