@@ -373,7 +373,7 @@ test("Binance-linked ownership stays Binance-only while OKX accepts matching Wal
   assert.match(verifyFlow, /if \(useWalletConnect && walletConnectProvider && !walletConnectProvider\.session\)/);
   assert.match(verifyFlow, /Open World Wallet AI inside Binance Wallet's DApp browser/);
   assert.match(verifyFlow, /WalletConnect QR or OKX Wallet's DApp browser/);
-  assert.match(verifyFlow, /ownership_verified === true/);
+  assert.match(verifyFlow, /verified\.ownership_verified !== true/);
 });
 
 
