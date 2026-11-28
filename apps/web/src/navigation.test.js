@@ -464,3 +464,15 @@ test("Send and Withdraw asset choices distinguish unavailable balances from veri
   assert.match(featureSource, /Number\.isFinite\(parsedAvailable\) && parsedAvailable >= 0 \? number\(parsedAvailable\) : "Unavailable"/);
   assert.doesNotMatch(featureSource, /Math\.max\(0, Number\(a\.available_balance \?\? a\.available \?\? a\.balance \?\? 0\)\)/);
 });
+
+test("Polygon external wallet ownership verification uses chain ID 137 and Polygon PoS", () => {
+  const start = featureSource.indexOf("const verifyAddressOwnership = async item =>");
+  const end = featureSource.indexOf("const checkAddressBalance", start);
+  const proofFlow = featureSource.slice(start, end);
+  assert.match(proofFlow, /\["ethereum", "bnb", "polygon", "sepolia"\]\.includes\(item\.network\)/);
+  assert.match(proofFlow, /polygon: 137/);
+  assert.match(proofFlow, /polygon: "0x89"/);
+  assert.match(proofFlow, /Polygon PoS Mainnet/);
+  assert.match(proofFlow, /network: item\.network, address: item\.address/);
+  assert.match(proofFlow, /personal_sign/);
+});
