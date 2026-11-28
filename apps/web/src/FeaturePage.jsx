@@ -529,7 +529,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       setAddressesLoadedForWallet(walletId);
       setAddress("");
       if (ownershipVerified) setMessage("Address saved and ownership signature verified. No transaction was sent. Refreshing live wallet data…");
-      else if (!["ethereum", "sepolia", "bnb"].includes(network)) setMessage("Public address saved for " + network + ". This address has not undergone native ownership verification.");
+      else setMessage("Address saved; ownership is not verified by this action.");
+
+      const addressStatusPrefix = ownershipVerified
+        ? "Address saved and ownership verified."
+        : "Address saved; ownership remains unverified.";
 
       // Address persistence is independent of chain refresh. A missing RPC or
       // unavailable indexer must not make a successfully saved address look unsaved.
@@ -541,18 +545,18 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         const refreshData = await refreshResponse.json().catch(() => ({}));
         if (!isCurrentOperation()) return;
         if (!refreshResponse.ok) {
-          setMessage("Address saved and verified. Live data refresh is unavailable: " + (refreshData.detail || "use Refresh to retry."));
+          setMessage(addressStatusPrefix + " Live data refresh is unavailable: " + (refreshData.detail || "use Refresh to retry."));
           return;
         }
         onWalletUpdated?.({ wallet: refreshData.wallet, assets: refreshData.assets || [], updates: refreshData.updates || [] });
         onTransactionsUpdated?.(refreshData.transactions || []);
         const warnings = Array.isArray(refreshData.warnings) ? refreshData.warnings : [];
         setMessage(warnings.length
-          ? "Address saved and verified. Live refresh completed with warnings: " + warnings.join(" • ")
-          : "Address saved and verified. Wallet refresh completed; confirm the displayed network and on-chain balance.");
+          ? addressStatusPrefix + " Live refresh completed with warnings: " + warnings.join(" • ")
+          : addressStatusPrefix + " Wallet refresh completed; confirm the displayed network and on-chain balance.");
       } catch (refreshError) {
         if (!isCurrentOperation()) return;
-        setMessage("Address saved and verified. Live data refresh failed: " + (refreshError?.message || "use Refresh to retry."));
+        setMessage(addressStatusPrefix + " Live data refresh failed: " + (refreshError?.message || "use Refresh to retry."));
       }
     } catch (error) {
       if (!isCurrentOperation()) return;
