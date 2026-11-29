@@ -615,6 +615,111 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
     }
   }
 
+  async function verifySolanaMainnetWithPhantom() {
+    const entry = entries.find(item => item.walletId === selectedId);
+    const walletId = entry?.serverWalletId || "";
+    const targetAddress = String(entry?.addresses?.solana_mainnet || "").trim();
+
+    if (!walletId || !targetAddress) {
+      setMessage("Select an attached wallet with a Solana Mainnet address.");
+      return;
+    }
+
+    const provider = window.phantom?.solana ||
+      (window.solana?.isPhantom ? window.solana : null);
+
+    if (!provider?.isPhantom || typeof provider.signMessage !== "function") {
+      setMessage("Phantom was not detected. Open World Wallet AI inside Phantom's browser and try again.");
+      return;
+    }
+
+    if (!window.confirm("Verify this Solana Mainnet address with Phantom? Phantom will ask you to sign a one-time message. No transaction or SOL transfer will occur.")) return;
+
+    setBusy(true);
+    setMessage("");
+
+    try {
+      const sessionToken = String(accessToken || "").startsWith("wwpin_")
+        ? accessToken
+        : (await getNeonAccessToken()) || accessToken;
+
+      if (!sessionToken) throw new Error("Your wallet session has expired. Sign in again.");
+
+      const connection = await provider.connect();
+      const connectedAddress = String(
+        provider.publicKey?.toBase58?.() ||
+        connection?.publicKey?.toBase58?.() ||
+        ""
+      );
+
+      if (connectedAddress !== targetAddress) {
+        throw new Error("The connected Phantom address does not match this wallet's saved Solana Mainnet address.");
+      }
+
+      const base = apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId);
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + sessionToken,
+      };
+
+      const challengeResponse = await fetchWithTimeout(base + "/addresses/challenge", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          network: "solana_mainnet",
+          address: targetAddress,
+        }),
+      }, "Solana ownership challenge request");
+
+      const challenge = await challengeResponse.json().catch(() => ({}));
+      if (!challengeResponse.ok || !challenge.challenge_id || typeof challenge.message !== "string") {
+        throw new Error(challenge.detail || "Could not create the ownership challenge.");
+      }
+
+      const signed = await provider.signMessage(
+        new TextEncoder().encode(challenge.message),
+        "utf8"
+      );
+
+      const signature = signed?.signature;
+      const returnedAddress = signed?.publicKey?.toBase58?.();
+
+      if (returnedAddress && returnedAddress !== targetAddress) {
+        throw new Error("Phantom returned a signature for a different address.");
+      }
+
+      if (!signature || signature.length !== 64) {
+        throw new Error("Phantom did not return a valid 64-byte Solana signature.");
+      }
+
+      let binary = "";
+      for (let i = 0; i < signature.length; i += 0x8000) {
+        binary += String.fromCharCode(...signature.subarray(i, i + 0x8000));
+      }
+
+      const verifyResponse = await fetchWithTimeout(base + "/addresses/verify", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          challenge_id: challenge.challenge_id,
+          signature: btoa(binary),
+        }),
+      }, "Solana ownership verification request");
+
+      const verified = await verifyResponse.json().catch(() => ({}));
+      if (!verifyResponse.ok || verified.ownership_verified !== true) {
+        throw new Error(verified.detail || "Phantom ownership verification was not accepted.");
+      }
+
+      setMessage("Phantom successfully verified Solana Mainnet address " + targetAddress + ". No transaction was sent.");
+      try { await onWalletCreated?.(); } catch {}
+    } catch (error) {
+      setMessage(error?.message || "Phantom ownership verification failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function downloadEncryptedBackup() {
     const entry = entries.find(item => item.walletId === selectedId);
     if (!entry) { setMessage("Choose a saved wallet before exporting its encrypted backup."); return; }
@@ -1441,6 +1546,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
       </div>}
       {selected?.serverWalletId && <div className="feature-grid">
         <button type="button" className="primary" disabled={busy || !unlocked || !unlockedAddresses} onClick={verifySelectedWalletAddresses}>Verify attached network addresses →</button>
+        {selected?.addresses?.solana_mainnet && <button type="button" className="secondary" disabled={busy} onClick={verifySolanaMainnetWithPhantom}>Verify Solana Mainnet with Phantom</button>}
         {!unlocked && <small className="muted">For older wallets, unlock the encrypted local copy first. This re-proves the attached public addresses using local signatures only.</small>}
       </div>}
       <p className="feature-kicker">MULTI-WALLET LOCAL SIGNING</p>
