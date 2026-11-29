@@ -36,6 +36,10 @@ Reviewed source and records on the repository default branch:
 - `docs/BALMZ_GLOBAL_SUPPLY_RECONCILIATION_SPEC.md` — read-only cross-chain verification specification. It explicitly requires production addresses and independent RPC observations.
 - `assets/balmz/project-metadata.json` — metadata remains a draft; approved logo, canonical website, immutable image URI, and immutable metadata URI are not recorded.
 
+### Other BALMZ repository cross-check
+
+The related repository `Balmasexy/Balmasexy` contains an older, separate `BALMZToken` source with a 1,000,000-token initial supply and owner-controlled mint, pause, and other administrative functions. Its deployment script writes a `deployments/balmz-<network>-<timestamp>.json` file when executed, but the expected deployment JSON files were not present at the checked paths and no committed contract address or transaction hash was found in the repository search. That legacy source is not the current 31B fixed-allocation contract and must not be treated as its deployment proof or reused as the production contract. Related repositories `Balmasexy/world-wallet-balmz`, `Balmasexy/BALMZ-wallet--hub`, and `Balmasexy/wallet-contract` did not return a matching BALMZ contract address, transaction hash, or deployment receipt in the GitHub code search performed for this review.
+
 ### Existing Ethereum asset recovery — do not duplicate
 
 The project owner previously reported that an Ethereum BALMZ asset already existed and that a deployment receipt/transaction hash had been obtained. The reviewed GitHub release registry and repository search do not contain that Ethereum token address, vesting address, or deployment transaction hash. This is an unresolved recovery lead, not proof that deployment did or did not occur.
