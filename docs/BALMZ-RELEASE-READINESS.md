@@ -1,7 +1,7 @@
 # BALMZ Release Readiness
 
 Last reviewed: 2026-11-29  
-Repository baseline: `main` at `34e8b2ec72e8371868ebab3f1dadcdee3d7291d3`  
+Repository baseline: `main` at `8e4b0e3d6c6d6d6350101e6367079a161cee95cf`  
 Status: **PRE-LAUNCH — DO NOT ANNOUNCE AS LIVE OR LISTED**
 
 This is the release-control record for BALMZ. It distinguishes checked-in source and approved allocation policy from actions that require a wallet signature, real assets, external verification, or an independent auditor.
@@ -13,9 +13,9 @@ This section supersedes any older repository-baseline timestamp above. It record
 
 | Check | Current evidence | Result |
 |---|---|---|
-| World Wallet AI application CI | Main web/API CI passed on `34e8b2e`; Solana mint-preparation and wallet-delivery signature tests are included. The price-cache regression workflow is tracked separately. | PASS for application commit only |
-| Render frontend | Live deployment on exact commit `34e8b2ec72e8371868ebab3f1dadcdee3d7291d3` (Render deploy `dep-dc5nk68u01pc739drj70`). | PASS |
-| Render backend | Live deployment on exact commit `34e8b2ec72e8371868ebab3f1dadcdee3d7291d3` (Render deploy `dep-dc5nka6i0phs73ee82fg`). | PASS |
+| World Wallet AI application CI | No workflow run or combined-status evidence was returned for the later commits `5764eb1` / `8e4b0e3` during this review. Earlier CI evidence on `34e8b2e` does not validate these later commits. | UNVERIFIED for current baseline |
+| Render frontend | Live deployment on exact commit `8e4b0e3d6c6d6d6350101e6367079a161cee95cf` (Render deploy `dep-dc61gm2jnfac73etfu40`). | PASS |
+| Render backend | Live deployment on exact commit `8e4b0e3d6c6d6d6350101e6367079a161cee95cf` (Render deploy `dep-dc61i96c6qcc73apsr7g`). | PASS |
 | EVM production deployments | No verified Ethereum or BNB Mainnet contract addresses, deployment receipts, or explorer source links recorded. | BLOCKED |
 | Solana production mint | No verified Solana Mainnet mint recorded. The known `HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF` address is Devnet-only. | BLOCKED |
 | Treasury ownership | Mainnet treasury ownership proof and current configured receiver are not independently evidenced in this release register. | BLOCKED |
@@ -35,8 +35,8 @@ This section supersedes any older repository-baseline timestamp above. It record
 
 - PR #444 merged the Solana Mainnet mint-preparation helper. It accepts only the canonical Mainnet-beta genesis hash, requires the configured authority wallet to sign the exact reviewed transaction, and returns a signed transaction payload with `broadcasted: false`. It does not send the transaction or return the ephemeral mint secret key.
 - PR #445 merged a stronger Solana delivery regression assertion: the signed transaction message must match the prepared message byte-for-byte and all required signatures must verify cryptographically.
-- Main World Wallet AI CI passed on merge commit `34e8b2ec72e8371868ebab3f1dadcdee3d7291d3` (web build and API regression suite).
-- Render frontend and backend are both Live on that exact commit. Frontend deploy: `dep-dc5nk68u01pc739drj70`; backend deploy: `dep-dc5nka6i0phs73ee82fg`.
+- Earlier main World Wallet AI CI evidence passed on merge commit `34e8b2ec72e8371868ebab3f1dadcdee3d7291d3` (web build and API regression suite); it is historical and does not establish CI status for the current baseline.
+- Current Render frontend and backend are both Live on `8e4b0e3d6c6d6d6350101e6367079a161cee95cf`. Frontend deploy: `dep-dc61gm2jnfac73etfu40`; backend deploy: `dep-dc61i96c6qcc73apsr7g`.
 - The Solana mint helper is preparation only. It is not evidence of a deployed mint, funded token account, treasury ownership, or successful delivery.
 - Existing delivery implementation builds and validates wallet-signed SPL `TransferChecked` transactions and has tests. The refund runbook is explicitly manual: no automatic refund transaction service is implemented. Database allocation/settlement is not on-chain token delivery.
 - The production token metadata JSON remains a draft: logo approval, canonical website, immutable metadata URI, and immutable image URI are null/unset in `assets/balmz/project-metadata.json`.
