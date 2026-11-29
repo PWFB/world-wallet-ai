@@ -936,3 +936,14 @@ test("a valid deep link takes precedence over that account's saved page", () => 
   assert.equal(readAccountWalletPage(storage, "user_a", pages, "#Transactions"), "Transactions");
   assert.equal(readAccountWalletPage(storage, "user_a", pages, "#Not-A-Page"), "Wallets");
 });
+
+
+test("WalletVault bounds API and backup network requests", () => {
+  assert.ok(walletVaultSource.includes("WALLET_VAULT_REQUEST_TIMEOUT_MS = 20000"));
+  assert.ok(walletVaultSource.includes("async function fetchWithTimeout"));
+  assert.ok(walletVaultSource.includes("controller.abort()"));
+  assert.ok(walletVaultSource.includes("timed out after 20 seconds"));
+  assert.equal((walletVaultSource.match(/\bfetch\(/g) || []).length, 1, "only the timeout helper may call fetch directly");
+  assert.ok(walletVaultSource.includes('fetchWithTimeout(apiBaseUrl + "/api/v1/wallets"'));
+  assert.ok(walletVaultSource.includes('fetchWithTimeout("https://www.googleapis.com/drive/v3/files?'));
+});
