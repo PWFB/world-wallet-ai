@@ -568,20 +568,24 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses", {
-        method: "POST",
-        headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
-        body: JSON.stringify({ network, address: value, label: cleanLabel }),
-      });
-      const data = await response.json().catch(() => ({}));
+      const { response, data } = await fetchWalletListWithTimeout(
+        apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses",
+        {
+          method: "POST",
+          headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
+          body: JSON.stringify({ network, address: value, label: cleanLabel }),
+        },
+        "Wallet address attachment request"
+      );
       if (!isCurrentOperation()) return;
       if (!response.ok) throw new Error(data.detail || "The server rejected this address. Check the network and public address, then try again.");
 
       // Confirm persistence from the server before telling the user the address is connected.
-      const listResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses", {
-        headers: await walletAuthHeaders(accessToken),
-      });
-      const listData = await listResponse.json().catch(() => ({}));
+      const { response: listResponse, data: listData } = await fetchWalletListWithTimeout(
+        apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses",
+        { headers: await walletAuthHeaders(accessToken) },
+        "Saved address confirmation request"
+      );
       if (!isCurrentOperation()) return;
       if (!listResponse.ok) {
         throw new Error("The server accepted the address, but verification failed. Refresh the Wallets page before submitting it again.");
