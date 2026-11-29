@@ -662,14 +662,14 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
         Authorization: "Bearer " + sessionToken,
       };
 
-      const challengeResponse = await fetch(base + "/addresses/challenge", {
+      const challengeResponse = await fetchWithTimeout(base + "/addresses/challenge", {
         method: "POST",
         headers,
         body: JSON.stringify({
           network: "solana_mainnet",
           address: targetAddress,
         }),
-      });
+      }, "Solana ownership challenge request");
 
       const challenge = await challengeResponse.json().catch(() => ({}));
       if (!challengeResponse.ok || !challenge.challenge_id || typeof challenge.message !== "string") {
@@ -697,14 +697,14 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
         binary += String.fromCharCode(...signature.subarray(i, i + 0x8000));
       }
 
-      const verifyResponse = await fetch(base + "/addresses/verify", {
+      const verifyResponse = await fetchWithTimeout(base + "/addresses/verify", {
         method: "POST",
         headers,
         body: JSON.stringify({
           challenge_id: challenge.challenge_id,
           signature: btoa(binary),
         }),
-      });
+      }, "Solana ownership verification request");
 
       const verified = await verifyResponse.json().catch(() => ({}));
       if (!verifyResponse.ok || verified.ownership_verified !== true) {
