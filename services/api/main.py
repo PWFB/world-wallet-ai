@@ -511,18 +511,18 @@ _DB_POOL_LOCK = Lock()
 
 
 def configure_api_thread_limit():
-    """Bound synchronous FastAPI work to protect the small Render instance from RAM spikes."""
-    raw_limit = os.getenv("WORLD_WALLET_API_THREAD_LIMIT", "4").strip()
+    """Bound synchronous FastAPI work to reduce memory spikes on small Render instances."""
+    raw_limit = os.getenv("WORLD_WALLET_API_THREAD_LIMIT", "2").strip()
     try:
         requested_limit = int(raw_limit)
     except (TypeError, ValueError):
         logger.warning("Invalid WORLD_WALLET_API_THREAD_LIMIT; using the safe default")
-        requested_limit = 4
+        requested_limit = 2
 
-    # Keep synchronous request concurrency conservative on the 512 MiB Render
-    # instance. Operators may lower this value, but cannot raise it above eight.
-    # AnyIO worker capacity stays bounded for the small instance.
-    requested_limit = max(2, min(requested_limit, 8))
+    # The production backend currently runs on a 512 MiB Render Free instance.
+    # Keep synchronous request concurrency between two and four workers even if
+    # an environment value was previously configured higher.
+    requested_limit = max(2, min(requested_limit, 4))
     try:
         limiter = to_thread.current_default_thread_limiter()
         effective_limit = min(int(limiter.total_tokens), requested_limit)
