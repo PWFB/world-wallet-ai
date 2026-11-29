@@ -204,3 +204,34 @@ The owner accepted the recommendation to use `7FNyayYwgfrGb3mCsRttuJUkFQgsgDtrYB
 The current presale payment verifier is for native SOL transfers. USDC must remain unsupported/disabled until a separate SPL-token payment verifier, treasury token-account checks, settlement tests, and explicit release approval are implemented. If USDC is later enabled, it will appear in Phantom as a separate token balance, not in the SOL balance.
 
 The backend receiving-address environment variable may be set to the exact Phantom address only after a fresh, administrator-bound message-signature proof of control and independent Mainnet readiness checks. The address selection does not itself prove treasury control, enable payment acceptance, deploy a mint, move funds, or authorize token delivery. Keep all presale release flags closed.
+
+
+## 12. Solana SIMD feature-gate tracking (2026-11-29)
+
+The following protocol proposals are tracked as runtime compatibility observations, not as reasons to alter the standard SPL Token mint design:
+
+| SIMD | Change tracked | Reported Devnet epoch | Reported Testnet epoch | BALMZ-SOL treatment |
+|---|---|---:|---:|---|
+| SIMD-0512 | SHA-512 syscall | 1092 | 977 | Check only if a custom on-chain program depends on this syscall; no change to classic SPL Token mint instructions. |
+| SIMD-0449 | Direct account pointers in program input | 1099 | 981 | Runtime/program compatibility observation; no change to the canonical SPL Token or ATA program IDs. |
+| SIMD-0317 | Enforce 32 data + 32 coding shreds per FEC set | 1217 | 1092 | Validator networking change; no direct token-mint or supply impact. |
+| SIMD-0599 | Remove inactive stakes from stake delegations | 1218 | 1081 | Stake-reward accounting change; no direct token-mint or supply impact. |
+
+Proposal references:
+- https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0512-sha512-syscall.md
+- https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0449-direct-account-pointers-in-program-input.md
+- https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0317-enforce-32-data-shreds.md
+- SIMD-0599 feature-gate account: https://explorer.solana.com/address/RMsTKfD6hZnBhhNvgGBeKNrqCNkeoP3DYYxNtcuWtRg/feature-gate?cluster=mainnet-beta
+
+Pre-deployment checks:
+- [x] Confirm source constants use the classic SPL Token Program ID `TokenkegQfeZyiNwAJvNbGKPFXCWuBvf9Ss623VQ5DA`.
+- [x] Confirm source constants use the Associated Token Account Program ID `ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL`.
+- [x] Confirm the existing mint helper builds the standard create-mint, InitializeMint, create-ATA, and MintToChecked instruction sequence.
+- [ ] Query current Mainnet-beta feature-gate activation state for all four proposals at deployment time; Devnet/Testnet epochs do not prove Mainnet activation.
+- [ ] Run the complete Solana delivery test command and record a successful CI run for the exact release commit.
+- [ ] Run a fresh Mainnet RPC preflight for genesis hash, 82-byte mint rent exemption, recent blockhash, fee estimate, and Phantom balance.
+- [ ] Obtain explicit Phantom review/signature for the exact generated transaction; then independently verify finalized mint and supply through two RPC sources.
+
+The existing source uses `@solana/web3.js` 1.98.4 and the classic SPL Token / ATA program IDs above. Do not change token program IDs, migrate token programs, or rewrite the mint instruction sequence solely because of these SIMDs. Mainnet activation status, live rent, and live blockhash must be checked from Mainnet RPC immediately before transaction preparation.
+
+All production mint and presale release gates remain CLOSED until the Mainnet transaction is finalized and the mint address, 9 decimals, exact raw supply, distribution ATA balance, and authority state are independently verified. This SIMD tracking section does not authorize broadcasting, treasury activation, payment acceptance, or token delivery.
