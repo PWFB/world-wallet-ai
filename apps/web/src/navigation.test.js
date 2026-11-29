@@ -19,6 +19,28 @@ import { NAVIGATION_ICONS, ROOT_SHORTCUTS, WALLET_NAVIGATION } from "./navigatio
 import { validateWalletListResponse } from "./wallet-list-response.js";
 import { readAccountWalletPage, resolveWalletPageFromHash, walletPageStorageKey } from "./wallet-page-navigation.js";
 
+test("Wallets bounds wallet and saved-address list requests and exposes timeout failures", () => {
+  assert.match(featureSource, /WALLET_LIST_REQUEST_TIMEOUT_MS = 20000/);
+  assert.match(featureSource, /async function fetchWalletListWithTimeout\(/);
+  const helperStart = featureSource.indexOf("async function fetchWalletListWithTimeout");
+  const helperEnd = featureSource.indexOf("const WALLET_ADDRESS_BALANCE_TIMEOUT_MS", helperStart);
+  const helper = featureSource.slice(helperStart, helperEnd);
+  assert.match(helper, /controller\.abort\(\)/);
+  assert.match(helper, /await response\.json\(\)/);
+  assert.match(helper, /window\.clearTimeout\(timeoutId\)/);
+  assert.match(helper, /timed out after 20 seconds/);
+  const loadAddressesStart = featureSource.indexOf("const loadAddresses = async");
+  const loadAddressesEnd = featureSource.indexOf("const loadWallets = async", loadAddressesStart);
+  const addressLoader = featureSource.slice(loadAddressesStart, loadAddressesEnd);
+  assert.match(addressLoader, /fetchWalletListWithTimeout/);
+  assert.match(addressLoader, /Saved address list is unavailable/);
+  const loadWalletsStart = featureSource.indexOf("const loadWallets = async");
+  const loadWalletsEnd = featureSource.indexOf("useEffect\(\(\) => \{\s*loadWallets\(\)/", loadWalletsStart);
+  const walletLoader = featureSource.slice(loadWalletsStart, loadWalletsEnd);
+  assert.match(walletLoader, /fetchWalletListWithTimeout/);
+  assert.match(walletLoader, /setMessage\(error\.message/);
+});
+
 test("wallet switching validates the server-confirmed active wallet before refreshing balances", () => {
   assert.match(featureSource, /validateWalletActivationResponse\(data, id\)/);
   const start = featureSource.indexOf("const switchWallet = async id =>");
