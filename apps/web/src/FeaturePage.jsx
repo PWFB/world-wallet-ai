@@ -235,20 +235,30 @@ function getSavedExternalConnections() {
     const saved = JSON.parse(localStorage.getItem("world_wallet_external_connections_v2") || "[]");
     const legacy = JSON.parse(localStorage.getItem("world_wallet_external_connection_v1") || "null");
     const list = [...(Array.isArray(saved) ? saved : []), ...(legacy ? [legacy] : [])];
-    return list.filter(item => item?.address && /^0x[a-fA-F0-9]{40}$/.test(item.address) && [1, 56, 137, 11155111].includes(Number(item.chainId)))
-      .filter((item, index, all) => all.findIndex(other =>
-        String(other.walletId || "") === String(item.walletId || "") &&
-        String(other.providerId || other.provider || "").toLowerCase() === String(item.providerId || item.provider || "").toLowerCase() &&
-        Number(other.chainId) === Number(item.chainId) &&
-        other.address.toLowerCase() === item.address.toLowerCase()
-      ) === index);
+    return list.filter(item => {
+      if (!item?.address) return false;
+      const evm = /^0x[a-fA-F0-9]{40}$/.test(item.address) &&
+        [1, 56, 137, 11155111].includes(Number(item.chainId));
+      const solana = item.namespace === "solana" &&
+        item.network === "solana_mainnet" &&
+        /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(item.address);
+      return evm || solana;
+    }).filter((item, index, all) => all.findIndex(other =>
+      String(other.walletId || "") === String(item.walletId || "") &&
+      String(other.providerId || other.provider || "").toLowerCase() === String(item.providerId || item.provider || "").toLowerCase() &&
+      String(other.namespace || "eip155") === String(item.namespace || "eip155") &&
+      (item.namespace === "solana" ? other.network === item.network : Number(other.chainId) === Number(item.chainId)) &&
+      String(other.address || "").toLowerCase() === String(item.address || "").toLowerCase()
+    ) === index);
   } catch { return []; }
 }
 function getLocalExternalReceiveAddress(walletId = "") {
   if (!walletId) return [];
   return getSavedExternalConnections().filter(connection => String(connection.walletId || "") === String(walletId)).map(connection => {
     const chainId = Number(connection.chainId);
-    const network = ({ 1: "ethereum", 56: "bnb", 137: "polygon", 11155111: "sepolia" })[chainId];
+    const network = connection.namespace === "solana" && connection.network === "solana_mainnet"
+      ? "solana_mainnet"
+      : ({ 1: "ethereum", 56: "bnb", 137: "polygon", 11155111: "sepolia" })[chainId];
     return { network, address: connection.address, label: connection.label || "Connected external wallet", local: true, walletId };
   }).filter(item => item.network);
 }
@@ -444,7 +454,9 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     let cancelled = false;
     (async () => {
       for (const connection of connections) {
-        const externalNetwork = networkByChain[Number(connection.chainId)];
+        const externalNetwork = connection.namespace === "solana" && connection.network === "solana_mainnet"
+          ? "solana_mainnet"
+          : networkByChain[Number(connection.chainId)];
         if (!externalNetwork || !connection.address) continue;
         if (walletAddresses.some(item => item.network === externalNetwork && String(item.address || "").toLowerCase() === connection.address.toLowerCase())) continue;
         const attachKey = walletId + ":" + externalNetwork + ":" + connection.address.toLowerCase();
@@ -1084,6 +1096,53 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     } finally { setBusy(false); }
   };
 
+  const connectPhantomWallet = async () => {
+    if (!walletId) { setMessage("Select an active World Wallet profile first."); return; }
+    const provider = window.phantom?.solana ||
+      (window.solana?.isPhantom ? window.solana : null);
+    if (!provider || typeof provider.connect !== "function") {
+      setMessage("Phantom was not detected. Open World Wallet AI in the Phantom browser and try again.");
+      return;
+    }
+    setBusy(true); setMessage("");
+    try {
+      const result = await withProviderTimeout(provider.connect(), 60000, "Phantom account request");
+      const selectedAddress = provider.publicKey?.toBase58?.() ||
+        result?.publicKey?.toBase58?.() || "";
+      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(selectedAddress)) {
+        throw new Error("Phantom did not return a valid Solana public address.");
+      }
+      const record = {
+        provider: "Phantom",
+        providerId: "phantom",
+        namespace: "solana",
+        network: "solana_mainnet",
+        address: selectedAddress,
+        label: "Phantom Wallet · Solana Mainnet",
+        connectedAt: new Date().toISOString(),
+        walletId
+      };
+      const saved = getSavedExternalConnections();
+      const next = [
+        ...saved.filter(item => !(
+          String(item.walletId || "") === String(walletId) &&
+          String(item.providerId || item.provider || "").toLowerCase() === "phantom" &&
+          item.namespace === "solana" &&
+          item.network === "solana_mainnet" &&
+          String(item.address || "") === selectedAddress
+        )),
+        record
+      ];
+      localStorage.setItem("world_wallet_external_connections_v2", JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent("world-wallet-external-connection-updated", { detail: record }));
+      await loadAddresses(walletId);
+      setMessage("Phantom connected. Solana Mainnet public address saved. Ownership is not verified; use Verify Solana Mainnet with Phantom in Wallet Vault. No transaction was sent.");
+      setShowWalletPicker(false);
+    } catch (error) {
+      setMessage(error?.message || "Phantom connection failed.");
+    } finally { setBusy(false); }
+  };
+
   const connectOkxWallet = async () => {
     if (!walletId) { setMessage("Select an active World Wallet profile first."); return; }
     setBusy(true); setMessage("");
@@ -1424,6 +1483,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
           {showWalletPicker && <div className="wallet-provider-list" role="group" aria-label="Choose a wallet" style={{ display: "grid", gap: 10, padding: 12, marginTop: 10, border: "1px solid var(--border, #444)", borderRadius: 12 }}>
             <strong>Choose a wallet</strong>
             <div className="security-note">Select a wallet provider. If it is not detected, open this website in that wallet’s DApp browser and try again. No transaction or signature is requested until you choose a provider.</div>
+            <button type="button" className="secondary" disabled={busy} onClick={connectPhantomWallet}>Phantom Wallet <span className="security-note">· {window.phantom?.solana?.connect || window.solana?.isPhantom ? "Detected" : "Not detected in this browser"}</span></button>
             <button type="button" className="secondary" disabled={busy} onClick={connectBinanceWallet}>Binance Wallet <span className="security-note">· {window.binancew3w?.ethereum?.request ? "Detected" : "Not detected in this browser"}</span></button>
             <button type="button" className="secondary" disabled={busy} onClick={connectOkxWallet}>OKX Wallet <span className="security-note">· {window.okxwallet?.request || externalProvider?.isOKXWallet || externalProvider?.isOkxWallet ? "Detected" : "Not detected in this browser"}</span></button>
             {discoveredWallets.map((entry, index) => <button type="button" className="secondary" key={entry.uuid || entry.rdns || entry.name + index} disabled={busy} onClick={() => connectDiscoveredWallet(entry)}>
