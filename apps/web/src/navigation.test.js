@@ -378,6 +378,17 @@ test("normal Connect Wallet remains a separate injected-provider discovery flow"
   assert.match(featureSource, /world_wallet_external_connections_v2/);
 });
 
+test("Phantom connects and attaches its Solana Mainnet address without claiming ownership verification", () => {
+  assert.match(featureSource, /connectPhantomWallet/);
+  assert.match(featureSource, /provider\.connect\(\)/);
+  assert.match(featureSource, /namespace: "solana"/);
+  assert.match(featureSource, /network: "solana_mainnet"/);
+  assert.match(featureSource, /world_wallet_external_connections_v2/);
+  assert.match(featureSource, /connection\.namespace === "solana" && connection\.network === "solana_mainnet"/);
+  assert.match(featureSource, /ownership is not verified|not verified/i);
+  assert.match(featureSource, /Verify Solana Mainnet with Phantom/);
+});
+
 test("injected wallet discovery utilities map supported chains and impose request timeouts", () => {
   const source = readFileSync(new URL("./eip6963-wallets.js", import.meta.url), "utf8");
   assert.match(source, /eip6963:announceProvider/);
