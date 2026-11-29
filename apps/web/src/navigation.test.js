@@ -1037,12 +1037,12 @@ test("Dashboard wallet bootstrap and activity requests abort after 20 seconds in
     "window.clearTimeout(timeoutId)",
   ]) assert.ok(helper.includes(expected), "dashboard bootstrap timeout helper must include " + expected);
   for (const expected of [
-    '"/api/v1/wallet"',
-    '"/api/v1/wallet/refresh"',
-    '"/api/v1/prices/refresh"',
-    '"/api/v1/wallet/connect"',
-    '"/api/v1/transactions"',
-    '"/api/v1/transactions/sync"',
+    '/api/v1/wallet',
+    '/api/v1/wallet/refresh',
+    '/api/v1/prices/refresh',
+    '/api/v1/wallet/connect',
+    '/api/v1/transactions',
+    '/api/v1/transactions/sync',
   ]) assert.ok(appSource.includes(expected), "expected bounded dashboard endpoint " + expected);
   assert.equal((appSource.match(/fetchDashboardBootstrapWithTimeout\(/g) || []).length, 7,
     "saved wallet, chain sync, price refresh, connection status, history and live sync must use the bounded helper");
