@@ -1020,3 +1020,30 @@ test("dashboard market price requests abort after 20 seconds including JSON pars
   assert.equal((appSource.match(/fetchMarketPricesWithTimeout\(/g) || []).length, 3,
     "manual and automatic market price refreshes must use the bounded helper");
 });
+
+
+test("Dashboard wallet bootstrap and activity requests abort after 20 seconds including JSON parsing", () => {
+  assert.ok(appSource.includes("DASHBOARD_BOOTSTRAP_REQUEST_TIMEOUT_MS = 20000"));
+  const helperStart = appSource.indexOf("async function fetchDashboardBootstrapWithTimeout");
+  const helperEnd = appSource.indexOf("const MARKET_PRICE_REQUEST_TIMEOUT_MS", helperStart);
+  const helper = appSource.slice(helperStart, helperEnd);
+  for (const expected of [
+    "new AbortController()",
+    "controller.abort()",
+    "signal: controller.signal",
+    "await response.json()",
+    "timed out after 20 seconds",
+    "Existing verified wallet and activity data are preserved",
+    "window.clearTimeout(timeoutId)",
+  ]) assert.ok(helper.includes(expected), "dashboard bootstrap timeout helper must include " + expected);
+  for (const expected of [
+    '"/api/v1/wallet"',
+    '"/api/v1/wallet/refresh"',
+    '"/api/v1/prices/refresh"',
+    '"/api/v1/wallet/connect"',
+    '"/api/v1/transactions"',
+    '"/api/v1/transactions/sync"',
+  ]) assert.ok(appSource.includes(expected), "expected bounded dashboard endpoint " + expected);
+  assert.equal((appSource.match(/fetchDashboardBootstrapWithTimeout\(/g) || []).length, 7,
+    "saved wallet, chain sync, price refresh, connection status, history and live sync must use the bounded helper");
+});
