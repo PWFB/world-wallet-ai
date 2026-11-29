@@ -64,6 +64,7 @@ export default function ActivityTrace({ accessToken = "", apiBaseUrl = "", activ
     const requestedWalletId = String(activeWalletId || "");
     if (!accessToken || !apiBaseUrl || !requestedWalletId) {
       setError(!requestedWalletId ? "Select an active wallet to load activity." : "Sign in and complete the wallet PIN check to load activity.");
+      setLoading(false);
       return null;
     }
     setLoading(true);
@@ -108,6 +109,9 @@ export default function ActivityTrace({ accessToken = "", apiBaseUrl = "", activ
     requestGenerationRef.current += 1;
     setEvents([]);
     setPagination({ limit: 100, offset: 0, total: 0, has_more: false, next_offset: null });
+    setLoading(false);
+    setLoadingAll(false);
+    setError("");
     setLastLoaded(null);
     loadPage(0, false);
     return () => { requestGenerationRef.current += 1; };
