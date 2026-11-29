@@ -1,5 +1,6 @@
 import { validateTransferDestination } from "./wallet-transfer-validation.js";
 import { validateWalletListResponse } from "./wallet-list-response.js";
+import { validateWalletAddressAttachResponse } from "./wallet-address-attach-response.js";
 import { lazy, useEffect, useRef, useState } from "react";
 import { getNeonAccessToken } from "./auth-client.js";
 import { isUsableNeonAccessToken } from "./neon-token.js";
@@ -383,8 +384,9 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
             headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
             body: JSON.stringify({ network: externalNetwork, address: connection.address, label: connection.label || "external wallet" }),
           });
-          const data = await response.json();
+          const data = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(data.detail || "External wallet address could not be attached.");
+          validateWalletAddressAttachResponse(data, walletId, externalNetwork, connection.address);
           if (cancelled) return;
           await loadAddresses(walletId);
         } catch (error) {
