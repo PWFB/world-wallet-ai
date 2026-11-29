@@ -42,9 +42,7 @@ The related repository `Balmasexy/Balmasexy` contains an older, separate `BALMZT
 
 ### Existing Ethereum asset recovery — do not duplicate
 
-The project owner previously reported that an Ethereum BALMZ asset already existed and that a deployment receipt/transaction hash had been obtained. The reviewed GitHub release registry and repository search do not contain that Ethereum token address, vesting address, or deployment transaction hash. This is an unresolved recovery lead, not proof that deployment did or did not occur.
-
-**Before running the Ethereum deployment script, recover and independently verify the earlier Ethereum transaction hash and token address.** If it is the approved BALMZ contract and its bytecode, supply, deployer, and vesting state match this release plan, register and reuse it. Do not deploy a second Ethereum BALMZ token merely because the current registry is incomplete.
+Project-owner status confirmation (2026-11-29): **no Ethereum, BNB Mainnet, or Solana Mainnet BALMZ production token has been deployed; the only existing mint is the Solana Devnet test mint.** This owner confirmation supersedes earlier ambiguous recovery notes. Do not search for or assume an existing Ethereum production deployment, and do not run a production deploy until the relevant chain-specific review and explicit signing approval are complete.
 
 The repository search did not identify a verified BNB Mainnet contract address/receipt or a verified Solana Mainnet mint/signature. The known Solana address `HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF` is Devnet-only and must never be configured as the production mint.
 
@@ -60,7 +58,7 @@ The owner previously confirmed this exact address as the current OKX EVM wallet 
 
 - Recovered OKX EVM deployer: `0xBbDb482aE0895e496676ec84501d2945a404FF2C` (Ethereum chain ID 1 and BNB chain ID 56 intended).
 - No exact Ethereum BALMZ contract address, deployment transaction hash, receipt, or explorer URL was recoverable from the checked GitHub repositories or prior conversation records. The owner previously said a receipt/hash existed, but it was not present in the retrievable record.
-- No verified production Solana wallet/mint authority public key was recovered in the reviewed record.
+- Recovered Solana Mainnet Phantom wallet: `7FNyayYwgfrGb3mCsRttuJUkFQgsgDtrYBhhddKS6iVN` (owner-confirmed). It is approved as mint authority, transaction fee payer, and native-SOL presale receiving address. It is an ordinary wallet, not the SPL mint account; it must remain separate from the dedicated mint and buyer distribution token account.
 - The current `contracts/scripts/deploy.js` signs with a configured local Hardhat private key; the Termux helper is Sepolia-only. Neither can be run by this review because no local signer session or owner signature is available. Do not ask the owner to disclose a private key or seed phrase.
 
 The remaining deployment action must be initiated and signed by the owner-controlled OKX wallet for EVM chains and the owner-controlled Solana wallet for Solana. A signed Mainnet transaction must be confirmed and recorded before any chain is marked deployed.
@@ -94,7 +92,7 @@ The deployment scripts use a locally configured private key; they do not invoke 
 
 ## 4. Solana Mainnet deployment
 
-Production Solana allocation: exactly 10,000,000,000 BALMZ, 9 decimals, classic SPL Token Program. The current helper validates the Mainnet-beta genesis hash, exact authority wallet, distribution owner, rent-exempt amount, recent blockhash, exact transaction message, and signatures. It creates the mint, initializes it, creates the distribution ATA, and mints the exact supply.
+Production Solana allocation: exactly 10,000,000,000 BALMZ, 9 decimals, classic SPL Token Program. The current helper validates the Mainnet-beta genesis hash, exact authority wallet, distribution owner, rent-exempt amount, recent blockhash, exact transaction message, and signatures. It generates a separate ephemeral mint keypair in memory, creates and initializes that dedicated mint account, creates the distribution ATA, and mints the exact supply. The Phantom wallet signs as fee payer and mint/freeze authority; it is not itself the mint account. The resulting mint address is generated at preparation time and must be captured from the signed transaction output before submission.
 
 The helper does **not** broadcast. A separate owner-reviewed submission step is required. Before submission, display and confirm in the wallet:
 - Solana cluster is Mainnet-beta, not Devnet;
@@ -188,3 +186,21 @@ GitHub search found stale **$7** text in `apps/web/src/FeaturePage.jsx`, `docs/B
 The immediate next action is to recover and verify the previously reported Ethereum transaction hash/address before any Ethereum deployment attempt. Then deploy only the missing approved chain assets using the reviewed scripts and wallet-signing flow, recording each finalized receipt and independently verifying supply. No token deployment transaction has been broadcast by this documentation review.
 
 Never send a private key, seed phrase, wallet PIN, or OTP to ChatGPT or commit it to GitHub. A public address and a transaction hash are sufficient for independent read-only verification.
+
+
+## 10. Owner-confirmed Solana authority wallet (2026-11-29)
+
+The owner confirmed that `7FNyayYwgfrGb3mCsRttuJUkFQgsgDtrYBhhddKS6iVN` is their Phantom wallet and approved using it as the BALMZ-SOL Mainnet mint authority and transaction signer while keeping the wallet address unchanged. The Explorer details supplied by the owner show 0.25 SOL, zero allocated data, and System Program ownership; the shown transaction contains only Advance Nonce and Transfer instructions. Those facts are consistent with an ordinary funded wallet, not an initialized SPL mint.
+
+Deployment decision: preserve this Phantom address as the fee payer, mint authority, and (currently) freeze authority in the existing helper. Use a separate dedicated mint keypair generated in memory for the SPL mint account. Do not attempt to initialize the Phantom wallet address as the mint. The helper returns the generated mintAddress; record and verify that exact address after signing and before any submission. The existing Devnet mint `HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF` remains Devnet-only and is not automatically reused on Mainnet.
+
+The owner approved this architecture, not a Mainnet broadcast. Mainnet submission still requires explicit review of the generated mint address, distribution owner, amount, rent, fees, and wallet instructions, followed by the owner's Phantom signature and independent finalized-state verification. No private key or recovery phrase is requested or handled.
+
+
+## 11. Owner-approved Phantom presale receiving wallet (2026-11-29)
+
+The owner accepted the recommendation to use `7FNyayYwgfrGb3mCsRttuJUkFQgsgDtrYBhhddKS6iVN` as the native-SOL presale treasury address as well as the mint-authority/fee-payer wallet. Native SOL proceeds are intended to be visible in this Phantom wallet. BALMZ buyer inventory remains in a separate SPL distribution token account; the production mint is another separate account.
+
+The current presale payment verifier is for native SOL transfers. USDC must remain unsupported/disabled until a separate SPL-token payment verifier, treasury token-account checks, settlement tests, and explicit release approval are implemented. If USDC is later enabled, it will appear in Phantom as a separate token balance, not in the SOL balance.
+
+The backend receiving-address environment variable may be set to the exact Phantom address only after a fresh, administrator-bound message-signature proof of control and independent Mainnet readiness checks. The address selection does not itself prove treasury control, enable payment acceptance, deploy a mint, move funds, or authorize token delivery. Keep all presale release flags closed.
