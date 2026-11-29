@@ -56,6 +56,25 @@ const number = value => Number(value || 0).toLocaleString("en-US", { minimumFrac
 
 
 
+const WALLET_LIST_REQUEST_TIMEOUT_MS = 20000;
+
+async function fetchWalletListWithTimeout(url, options = {}, operation = "Wallet list request") {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), WALLET_LIST_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const data = await response.json().catch(() => ({}));
+    return { response, data };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(operation + " timed out after 20 seconds. The saved wallet data is unavailable; retry when the API connection is stable.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 const WALLET_ADDRESS_BALANCE_TIMEOUT_MS = 20000;
 
 async function fetchWalletAddressBalanceWithTimeout(url, options = {}) {
@@ -261,8 +280,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       return true;
     }
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(id) + "/addresses", { headers: await walletAuthHeaders(accessToken) });
-      const data = await response.json().catch(() => ({}));
+      const { response, data } = await fetchWalletListWithTimeout(
+        apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(id) + "/addresses",
+        { headers: await walletAuthHeaders(accessToken) },
+        "Saved address list request"
+      );
       if (generation !== walletLoadGeneration.current) return false;
       const responseMatchesWallet = response.ok &&
         String(data.wallet_id || "") === String(id) &&
@@ -274,10 +296,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       ) : []);
       setAddressesLoadedForWallet(responseMatchesWallet ? id : "");
       return responseMatchesWallet;
-    } catch {
+    } catch (error) {
       if (generation !== walletLoadGeneration.current) return false;
       setWalletAddresses([]);
       setAddressesLoadedForWallet("");
+      setMessage(error?.message || "Saved address list is unavailable. Retry the Wallets refresh.");
       return false;
     }
   };
@@ -296,8 +319,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     }
     setBusy(true);
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets", { headers: await walletAuthHeaders(accessToken) });
-      const data = await response.json().catch(() => ({}));
+      const { response, data } = await fetchWalletListWithTimeout(
+        apiBaseUrl + "/api/v1/wallets",
+        { headers: await walletAuthHeaders(accessToken) },
+        "Wallet list request"
+      );
       if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
       if (!response.ok) throw new Error(data.detail || "Unable to load wallets.");
       const { wallets: nextWallets, activeWalletId: activeId } = validateWalletListResponse(data);
