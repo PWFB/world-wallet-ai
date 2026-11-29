@@ -1,10 +1,33 @@
 # BALMZ Release Readiness
 
-Last reviewed: 2026-11-12  
-Repository baseline: `main` at `f96724f5a57546f8448d797d43e279adabcbc3bd`  
+Last reviewed: 2026-11-29  
+Repository baseline: `main` at `b65494e9f0d862f2c54e83c90add25dc0011c011`  
 Status: **PRE-LAUNCH — DO NOT ANNOUNCE AS LIVE OR LISTED**
 
 This is the release-control record for BALMZ. It distinguishes checked-in source and approved allocation policy from actions that require a wallet signature, real assets, external verification, or an independent auditor.
+
+
+## 0. Current release evidence (2026-11-29)
+
+This section supersedes any older repository-baseline timestamp above. It records the current source and deployment evidence; it does not change the NO-GO release decision.
+
+| Check | Current evidence | Result |
+|---|---|---|
+| World Wallet AI application CI | Main web/API CI and price-cache regression workflows passed on `b65494e`. | PASS for application commit only |
+| Render frontend | Live deployment on exact commit `b65494e9f0d862f2c54e83c90add25dc0011c011`. | PASS |
+| Render backend | Live deployment on exact commit `b65494e9f0d862f2c54e83c90add25dc0011c011`. | PASS |
+| EVM production deployments | No verified Ethereum or BNB Mainnet contract addresses, deployment receipts, or explorer source links recorded. | BLOCKED |
+| Solana production mint | No verified Solana Mainnet mint recorded. The known `HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF` address is Devnet-only. | BLOCKED |
+| Treasury ownership | Mainnet treasury ownership proof and current configured receiver are not independently evidenced in this release register. | BLOCKED |
+| Presale payment and delivery | Release flags must remain false until mint, treasury, payment, delivery, security, and owner approvals are evidenced. | CLOSED |
+| Independent audit / public launch evidence | No third-party audit report, canonical public token metadata/website evidence, or funded liquidity record is attached here. | BLOCKED |
+
+### Immediate no-deploy controls
+
+- Do not deploy another token or mint until the project owner has identified whether an existing production BALMZ asset exists and approved the exact chain/address plan. The Devnet mint is never a production substitute.
+- Do not use a public wallet balance as proof of treasury control. Complete the exact-address signed challenge from the wallet that controls the configured treasury.
+- Do not enable presale flags, publish payment instructions, create liquidity pools, or revoke token authorities based only on application CI or Render deployment success.
+- Keep the $7 USD presale target distinct from the 1 BALMZ-SOL = 1 SOL launch target; neither establishes a guaranteed market price or liquidity.
 
 ## Executive status
 
