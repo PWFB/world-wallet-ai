@@ -98,6 +98,44 @@ function AssetIcon({ symbol, fallback = "•", logoUrl: registryLogoUrl = "" }) 
 const money = value => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "Unavailable" : `${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const number = value => Number(value || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 4 });
 
+const DASHBOARD_BOOTSTRAP_REQUEST_TIMEOUT_MS = 20000;
+
+async function fetchDashboardBootstrapWithTimeout(url, options = {}, description = "Dashboard request") {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), DASHBOARD_BOOTSTRAP_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const data = await response.json().catch(() => ({}));
+    return { response, data };
+  } catch (error) {
+    if (controller.signal.aborted || error?.name === "AbortError") {
+      throw new Error(description + " timed out after 20 seconds. Existing verified wallet and activity data are preserved; retry when the service is available.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+const MARKET_PRICE_REQUEST_TIMEOUT_MS = 20000;
+
+async function fetchMarketPricesWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), MARKET_PRICE_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const data = await response.json().catch(() => ({}));
+    return { response, data };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("Market price request timed out after 20 seconds. Last verified quotes are preserved; retry when the market service is available.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 const BALANCE_VERIFICATION_TIMEOUT_MS = 20000;
 
 function validateBalanceVerificationReport(data) {
@@ -795,8 +833,7 @@ function App() {
     let lastError;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const response = await fetch(API_BASE_URL + "/api/v1/prices/market", { cache: "no-store" });
-        const data = await response.json().catch(() => ({}));
+        const { response, data } = await fetchMarketPricesWithTimeout(API_BASE_URL + "/api/v1/prices/market", { cache: "no-store" });
         if (!response.ok) throw new Error(data.detail || ("Market service returned " + response.status));
         if (!data.prices || typeof data.prices !== "object") throw new Error("Market service returned no price data.");
         setMarketPrices(data.prices);
@@ -819,8 +856,7 @@ function App() {
       let lastError;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          const response = await fetch(API_BASE_URL + "/api/v1/prices/market", { cache: "no-store" });
-          const data = await response.json().catch(() => ({}));
+          const { response, data } = await fetchMarketPricesWithTimeout(API_BASE_URL + "/api/v1/prices/market", { cache: "no-store" });
           if (!response.ok) throw new Error(data.detail || "Market prices unavailable");
           if (!data.prices || typeof data.prices !== "object") throw new Error("Market service returned no price data.");
           if (!cancelled) {
@@ -1092,8 +1128,7 @@ function App() {
       // Render the last confirmed snapshot first, then perform one authenticated
       // read-only chain-balance sync for this session. Transaction signing remains external.
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/wallet`, { headers: authHeaders, cache: "no-store" });
-        const data = await response.json().catch(() => ({}));
+        const { response, data } = await fetchDashboardBootstrapWithTimeout(`${API_BASE_URL}/api/v1/wallet`, { headers: authHeaders, cache: "no-store" }, "Saved wallet snapshot");
         if (!response.ok) throw new Error(data.detail || "Saved wallet snapshot unavailable.");
         if (cancelled) return;
         if (data.wallet) setWallet(data.wallet);
@@ -1110,12 +1145,11 @@ function App() {
           chainRefreshTokenRef.current = accessToken;
           setHasVerifiedMainnetBalance(false);
           try {
-            const liveResponse = await fetch(API_BASE_URL + "/api/v1/wallet/refresh", {
+            const { response: liveResponse, data: live } = await fetchDashboardBootstrapWithTimeout(API_BASE_URL + "/api/v1/wallet/refresh", {
               method: "POST",
               headers: authHeaders,
               cache: "no-store",
-            });
-            const live = await liveResponse.json().catch(() => ({}));
+            }, "Dashboard wallet balance sync");
             if (liveResponse.ok && !cancelled) {
               if (live.wallet) setWallet(live.wallet);
               if (Array.isArray(live.assets)) setAssets(live.assets.map(asset => ({
@@ -1144,11 +1178,10 @@ function App() {
               // Update stored USD quotes after chain balances, so the portfolio
               // total is recalculated from live holdings and current provider prices.
               try {
-                const priceResponse = await fetch(API_BASE_URL + "/api/v1/prices/refresh", {
+                const { response: priceResponse, data: priced } = await fetchDashboardBootstrapWithTimeout(API_BASE_URL + "/api/v1/prices/refresh", {
                   method: "POST",
                   headers: authHeaders,
-                });
-                const priced = await priceResponse.json().catch(() => ({}));
+                }, "Dashboard price refresh");
                 if (priceResponse.ok && !cancelled) {
                   if (priced.wallet) setWallet(priced.wallet);
                   if (Array.isArray(priced.assets)) setAssets(priced.assets.map(asset => ({
@@ -1173,8 +1206,7 @@ function App() {
       }
       loadTokenRegistry(authHeaders);
       try {
-        const walletResponse = await fetch(`${API_BASE_URL}/api/v1/wallet/connect`, { headers: authHeaders, cache: "no-store" });
-        const walletData = await walletResponse.json().catch(() => ({}));
+        const { response: walletResponse, data: walletData } = await fetchDashboardBootstrapWithTimeout(`${API_BASE_URL}/api/v1/wallet/connect`, { headers: authHeaders, cache: "no-store" }, "Wallet connection status");
         if (!cancelled && walletResponse.ok) setLiveWallet({ status: walletData.status || "not_configured", mode: walletData.mode || "read_only", addresses: walletData.addresses || [], networks: walletData.networks || [], message: walletData.message || "" });
       } catch {
         if (!cancelled) setLiveWallet({ status: "error", mode: "read_only", addresses: [], networks: [], message: "Live wallet connection status unavailable." });
@@ -1190,7 +1222,7 @@ function App() {
       if (!accessToken) return;
       const authHeaders = { Authorization: `Bearer ${accessToken}` };
       try {
-        let response = await fetch(`${API_BASE_URL}/api/v1/transactions`, { headers: authHeaders });
+        let { response, data } = await fetchDashboardBootstrapWithTimeout(`${API_BASE_URL}/api/v1/transactions`, { headers: authHeaders }, "Dashboard transaction history");
         if (response.status === 401 && !accessToken.startsWith("wwpin_")) {
           const freshToken = await getNeonAccessToken({ forceRefresh: true });
           if (freshToken && freshToken !== accessToken && !cancelled) {
@@ -1199,7 +1231,6 @@ function App() {
           }
         }
         if (!response.ok) throw new Error("Transactions API unavailable");
-        const data = await response.json();
         if (cancelled) return;
         setActivity((data.transactions || []).map(tx => ({
           id: tx.id,
@@ -1225,12 +1256,11 @@ function App() {
     async function syncLiveTransactions() {
       if (!accessToken || cancelled) return;
       try {
-        const syncResponse = await fetch(API_BASE_URL + "/api/v1/transactions/sync", {
+        const { response: syncResponse, data: syncData } = await fetchDashboardBootstrapWithTimeout(API_BASE_URL + "/api/v1/transactions/sync", {
           method: "POST",
           headers: { Authorization: "Bearer " + accessToken },
-        });
+        }, "Live transaction sync");
         if (!syncResponse.ok) return;
-        const syncData = await syncResponse.json();
         if (cancelled) return;
         setActivity((syncData.transactions || []).map(tx => ({
           id: tx.id, type: tx.type, asset: tx.asset || tx.symbol || "", symbol: tx.asset || tx.symbol || "",

@@ -56,6 +56,70 @@ const number = value => Number(value || 0).toLocaleString("en-US", { minimumFrac
 
 
 
+const PORTFOLIO_REFRESH_REQUEST_TIMEOUT_MS = 20000;
+
+async function fetchPortfolioRefreshWithTimeout(url, options = {}, operation = "Portfolio refresh request") {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), PORTFOLIO_REFRESH_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const data = await response.json();
+    return { response, data };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(operation + " timed out after 20 seconds. Portfolio data is unavailable; retry when the API or RPC connection is stable.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+const WALLET_LIST_REQUEST_TIMEOUT_MS = 20000;
+
+async function fetchWalletListWithTimeout(url, options = {}, operation = "Wallet list request") {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), WALLET_LIST_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    let data = {};
+    try {
+      data = await response.json();
+    } catch (error) {
+      // Preserve aborts during body parsing so the 20-second deadline covers the full request.
+      if (controller.signal.aborted || error?.name === "AbortError") throw error;
+    }
+    return { response, data };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(operation + " timed out after 20 seconds. The saved wallet data is unavailable; retry when the API connection is stable.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+
+const WALLET_MUTATION_REQUEST_TIMEOUT_MS = 20000;
+
+async function fetchWalletMutationWithTimeout(url, options = {}, operation = "Wallet operation") {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), WALLET_MUTATION_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const data = await response.json().catch(() => ({}));
+    return { response, data };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(operation + " timed out after 20 seconds. The server outcome may be unknown; refresh Wallets before retrying to avoid duplicate actions.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 const WALLET_ADDRESS_BALANCE_TIMEOUT_MS = 20000;
 
 async function fetchWalletAddressBalanceWithTimeout(url, options = {}) {
@@ -261,8 +325,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       return true;
     }
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(id) + "/addresses", { headers: await walletAuthHeaders(accessToken) });
-      const data = await response.json().catch(() => ({}));
+      const { response, data } = await fetchWalletListWithTimeout(
+        apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(id) + "/addresses",
+        { headers: await walletAuthHeaders(accessToken) },
+        "Saved address list request"
+      );
       if (generation !== walletLoadGeneration.current) return false;
       const responseMatchesWallet = response.ok &&
         String(data.wallet_id || "") === String(id) &&
@@ -274,10 +341,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       ) : []);
       setAddressesLoadedForWallet(responseMatchesWallet ? id : "");
       return responseMatchesWallet;
-    } catch {
+    } catch (error) {
       if (generation !== walletLoadGeneration.current) return false;
       setWalletAddresses([]);
       setAddressesLoadedForWallet("");
+      setMessage(error?.message || "Saved address list is unavailable. Retry the Wallets refresh.");
       return false;
     }
   };
@@ -296,8 +364,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     }
     setBusy(true);
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets", { headers: await walletAuthHeaders(accessToken) });
-      const data = await response.json().catch(() => ({}));
+      const { response, data } = await fetchWalletListWithTimeout(
+        apiBaseUrl + "/api/v1/wallets",
+        { headers: await walletAuthHeaders(accessToken) },
+        "Wallet list request"
+      );
       if (generation !== walletLoadGeneration.current) return { loaded: false, stale: true, addressesLoaded: false };
       if (!response.ok) throw new Error(data.detail || "Unable to load wallets.");
       const { wallets: nextWallets, activeWalletId: activeId } = validateWalletListResponse(data);
@@ -406,8 +477,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     return () => { cancelled = true; };
   }, [walletId, addressesLoadedForWallet, walletAddresses, accessToken, apiBaseUrl]);
   const refreshActiveWallet = async (shouldApply = () => true) => {
-    const response = await fetch(apiBaseUrl + "/api/v1/wallet/refresh", { method: "POST", headers: await walletAuthHeaders(accessToken) });
-    const data = await response.json();
+    const { response, data } = await fetchWalletMutationWithTimeout(apiBaseUrl + "/api/v1/wallet/refresh", { method: "POST", headers: await walletAuthHeaders(accessToken) }, "Active wallet refresh");
     if (!shouldApply()) return false;
     if (!response.ok) throw new Error(data.detail || "Wallet refresh failed.");
     onWalletUpdated?.({ wallet: data.wallet, assets: data.assets || [], updates: data.updates || [] });
@@ -423,12 +493,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     setBusy(true); setMessage("");
     let created = false;
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets", {
+      const { response, data } = await fetchWalletMutationWithTimeout(apiBaseUrl + "/api/v1/wallets", {
         method: "POST",
         headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
         body: JSON.stringify({ name }),
-      });
-      const data = await response.json().catch(() => ({}));
+      }, "Wallet creation");
       if (!isCurrentOperation()) return;
       if (!response.ok) throw new Error(data.detail || "Unable to create wallet.");
       created = true;
@@ -470,12 +539,11 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     setBusy(true); setMessage("");
     let refreshWarning = "";
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets/active", {
+      const { response, data } = await fetchWalletMutationWithTimeout(apiBaseUrl + "/api/v1/wallets/active", {
         method: "POST",
         headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
         body: JSON.stringify({ wallet_id: id }),
-      });
-      const data = await response.json().catch(() => ({}));
+      }, "Wallet switch");
       if (!isCurrentSwitch()) return;
       if (!response.ok) throw new Error(data.detail || "Unable to switch wallet.");
       validateWalletActivationResponse(data, id);
@@ -483,11 +551,10 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       // Activation is the authoritative operation. A separate RPC refresh failure
       // must not leave the previous wallet selected in the client.
       try {
-        const refreshResponse = await fetch(apiBaseUrl + "/api/v1/wallet/refresh", {
+        const { response: refreshResponse, data: refreshData } = await fetchWalletMutationWithTimeout(apiBaseUrl + "/api/v1/wallet/refresh", {
           method: "POST",
           headers: await walletAuthHeaders(accessToken),
-        });
-        const refreshData = await refreshResponse.json().catch(() => ({}));
+        }, "Wallet switch balance refresh");
         if (!isCurrentSwitch()) return;
         if (!refreshResponse.ok) {
           refreshWarning = " Live balance refresh is unavailable: " + (refreshData.detail || "retry refresh from the selected wallet.");
@@ -542,20 +609,24 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses", {
-        method: "POST",
-        headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
-        body: JSON.stringify({ network, address: value, label: cleanLabel }),
-      });
-      const data = await response.json().catch(() => ({}));
+      const { response, data } = await fetchWalletListWithTimeout(
+        apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses",
+        {
+          method: "POST",
+          headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
+          body: JSON.stringify({ network, address: value, label: cleanLabel }),
+        },
+        "Wallet address attachment request"
+      );
       if (!isCurrentOperation()) return;
       if (!response.ok) throw new Error(data.detail || "The server rejected this address. Check the network and public address, then try again.");
 
       // Confirm persistence from the server before telling the user the address is connected.
-      const listResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses", {
-        headers: await walletAuthHeaders(accessToken),
-      });
-      const listData = await listResponse.json().catch(() => ({}));
+      const { response: listResponse, data: listData } = await fetchWalletListWithTimeout(
+        apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses",
+        { headers: await walletAuthHeaders(accessToken) },
+        "Saved address confirmation request"
+      );
       if (!isCurrentOperation()) return;
       if (!listResponse.ok) {
         throw new Error("The server accepted the address, but verification failed. Refresh the Wallets page before submitting it again.");
@@ -3658,11 +3729,11 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     try {
       const headers = await walletAuthHeaders(accessToken);
       if (!isCurrentRefresh()) return;
-      const response = await fetch(apiBaseUrl + "/api/v1/wallet/refresh", {
-        method: "POST",
-        headers,
-      });
-      const data = await response.json();
+      const { response, data } = await fetchPortfolioRefreshWithTimeout(
+        apiBaseUrl + "/api/v1/wallet/refresh",
+        { method: "POST", headers },
+        "Portfolio balance refresh"
+      );
       if (!isCurrentRefresh()) return;
       if (!response.ok) throw new Error(data.detail || "Wallet refresh failed.");
       const validated = validatePortfolioRefreshResponse(data, requestedWalletId);
@@ -3670,19 +3741,22 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
       let refreshedAssets = validated.assets;
       let verifiedUpdates = validated.updates;
       try {
-        const priceResponse = await fetch(apiBaseUrl + "/api/v1/prices/refresh", {
-          method: "POST",
-          headers,
-        });
-        const priced = await priceResponse.json();
+        const { response: priceResponse, data: priced } = await fetchPortfolioRefreshWithTimeout(
+          apiBaseUrl + "/api/v1/prices/refresh",
+          { method: "POST", headers },
+          "Portfolio price refresh"
+        );
         if (!isCurrentRefresh()) return;
         const pricedWalletId = String(priced?.wallet?.wallet_id || priced?.wallet?.id || "");
         if (priceResponse.ok && pricedWalletId === requestedWalletId && Array.isArray(priced.assets)) {
           refreshedWallet = priced.wallet;
           refreshedAssets = priced.assets;
         }
-      } catch {
+      } catch (priceError) {
         // Retain the authenticated wallet snapshot if the independent price provider is unavailable.
+        if (isCurrentRefresh()) {
+          setSyncMessage("Wallet balances refreshed, but market prices are unavailable: " + (priceError?.message || "price provider unavailable."));
+        }
       }
       if (!isCurrentRefresh()) return;
       onWalletUpdated?.({ wallet: refreshedWallet, assets: refreshedAssets, updates: verifiedUpdates });

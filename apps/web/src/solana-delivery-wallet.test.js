@@ -72,6 +72,11 @@ test("wallet helper signs only the exact prepared message", async () => {
   assert.equal(result.messageUnchanged, true);
   const signedBytes = Buffer.from(result.signedTransactionBase64, "base64");
   const signedTransaction = Transaction.from(signedBytes);
+  const originalTransaction = Transaction.from(Buffer.from(encoded, "base64"));
+  assert.equal(
+    signedTransaction.serializeMessage().toString("hex"),
+    originalTransaction.serializeMessage().toString("hex")
+  );
   assert.equal(signedTransaction.verifySignatures(), true);
   assert.notEqual(signedTransaction.signatures[0].signature, null);
 });

@@ -4,7 +4,7 @@ This runbook covers **read-only readiness checks** for the World Wallet AI BALMZ
 
 ## Current launch policy
 
-- Presale target: **$7 USD per BALMZ-SOL token**.
+- Presale reference: **$12 USD per BALMZ-SOL token**, as selected by the project owner. This is an offer reference, not a guaranteed market price or return.
 - Launch target: **1 BALMZ-SOL = 1 SOL**. This is a target, not a guaranteed market price; it requires a disclosed liquidity/pricing mechanism.
 - Approved global maximum: **31,000,000,000 BALMZ** across Ethereum Mainnet, BNB Chain Mainnet, Solana Mainnet and the approved reserve allocation.
 - Solana Mainnet allocation: **10,000,000,000 BALMZ with 9 decimals**. The **1,000,000,000 BALMZ initial presale tranche is included within this allocation**, leaving 9,000,000,000 BALMZ in the remainder of the Solana allocation. It is not additional supply.
@@ -90,3 +90,20 @@ The presale must remain unavailable until all of these are independently confirm
 ## Approved freeze-authority policy
 
 The approved BALMZ-SOL policy is a fixed-supply token: after the intended 10,000,000,000-token Solana Mainnet allocation has been minted and independently verified, the freeze authority is intended to be permanently revoked. This decision does not authorize an immediate on-chain transaction. Before revocation, verify the exact production mint, token program, decimals, total supply, mint authority state, and the authorized wallet in a wallet-native transaction review. The revocation transaction must be explicitly approved by the project owner, confirmed at finalized Solana Mainnet commitment, and its signature retained in the release evidence. Never revoke the authority on the Devnet test mint or on an unverified mint. If the freeze authority cannot be safely revoked after independent review, stop the launch and disclose the retained authority rather than silently changing policy.
+
+
+## Owner-approved Phantom treasury and mint-authority arrangement (2026-11-29)
+
+The project owner confirmed the following Solana Mainnet Phantom public wallet for two roles:
+
+`7FNyayYwgfrGb3mCsRttuJUkFQgsgDtrYBhhddKS6iVN`
+
+- SOL presale receiving address: native SOL proceeds are intended to arrive directly at this Phantom wallet.
+- Mint authority and transaction fee payer: the same Phantom wallet signs the dedicated Mainnet mint transaction.
+- The Phantom wallet is **not** the SPL mint account. The production mint must be a separate dedicated mint account; capture and independently verify its generated public address.
+- BALMZ buyer inventory remains in a separate SPL distribution token account. Do not confuse that token account with the SOL treasury.
+- The current settlement verifier supports native SOL transfers only. Do not advertise or accept USDC until a separate USDC token-account configuration, finalized SPL-token payment verifier, settlement/replay tests, and release review are complete. USDC, if enabled later, will appear as a separate token balance in Phantom, not as SOL.
+- Configure `WORLD_WALLET_BALMZ_PRESALE_RECEIVING_ADDRESS` to the exact Phantom address above only after the owner-bound signed-message treasury proof and Mainnet readiness checks pass. The address being public or funded is not ownership proof.
+- Presale payment acceptance and delivery remain disabled. This approval selects the intended receiving wallet and architecture; it does not authorize a payment launch or any Mainnet transaction.
+
+No funds have been moved and no Mainnet mint has been deployed or broadcast by this documentation change.

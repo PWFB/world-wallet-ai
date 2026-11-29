@@ -2,55 +2,57 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import "./DashboardWalletPanel.css";
 
 export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWalletSwitched }) {
-  const [wallets, setWallets] = useState(() => {
-    try {
-      const cached = JSON.parse(localStorage.getItem("world_wallet_last_confirmed_wallet_list_v1") || "null");
-      return Array.isArray(cached?.wallets) ? cached.wallets : [];
-    } catch { return []; }
-  });
-  const [activeWalletId, setActiveWalletId] = useState(() => {
-    try {
-      const cached = JSON.parse(localStorage.getItem("world_wallet_last_confirmed_wallet_list_v1") || "null");
-      return String(cached?.activeWalletId || "");
-    } catch { return ""; }
-  });
+  // Wallet lists are loaded from the authenticated server session. Do not seed
+  // this component from a browser-global cache that could belong to another account.
+  const [wallets, setWallets] = useState([]);
+  const [activeWalletId, setActiveWalletId] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const authHeaders = useMemo(() => ({ Authorization: "Bearer " + accessToken }), [accessToken]);
 
-  useEffect(() => {
-    if (!wallets.length || !activeWalletId) return;
+  const DASHBOARD_WALLET_REQUEST_TIMEOUT_MS = 20000;
+
+  async function fetchDashboardWalletWithTimeout(url, options = {}, operation = "Dashboard wallet request") {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), DASHBOARD_WALLET_REQUEST_TIMEOUT_MS);
     try {
-      localStorage.setItem("world_wallet_last_confirmed_wallet_list_v1", JSON.stringify({
-        wallets,
-        activeWalletId: String(activeWalletId),
-        savedAt: new Date().toISOString(),
-      }));
-    } catch {}
-  }, [wallets, activeWalletId]);
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      const data = await response.json().catch(() => ({}));
+      return { response, data };
+    } catch (err) {
+      if (controller.signal.aborted) {
+        throw new Error(operation + " timed out after 20 seconds. Wallet state is unavailable; retry when the API connection is stable.");
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
 
   const loadWallets = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken) {
+      setWallets([]);
+      setActiveWalletId("");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets", { headers: authHeaders });
-      const data = await response.json().catch(() => ({}));
+      const { response, data } = await fetchDashboardWalletWithTimeout(
+        apiBaseUrl + "/api/v1/wallets",
+        { headers: authHeaders },
+        "Dashboard wallet list request"
+      );
       if (!response.ok) throw new Error(data.detail || "Unable to load wallet profiles.");
       const nextWallets = Array.isArray(data.wallets) ? data.wallets : [];
-      // A successful but temporarily empty response must not erase a wallet list
-      // the user already had on screen (especially immediately after switching).
-      if (nextWallets.length) {
-        setWallets(nextWallets);
-        const serverActiveId = data.active_wallet_id || nextWallets.find(item => item.active)?.id || "";
-        if (serverActiveId) setActiveWalletId(serverActiveId);
-      } else {
-        setWallets(current => current);
-        setActiveWalletId(current => current);
-      }
+      // The authenticated server response is authoritative, including an empty
+      // list. Never retain a previous account's wallets after a confirmed empty result.
+      setWallets(nextWallets);
+      const serverActiveId = data.active_wallet_id || nextWallets.find(item => item.active)?.id || "";
+      setActiveWalletId(serverActiveId);
     } catch (err) {
-      // Keep the last known wallet selection visible if a transient request fails.
+      // Keep only this mounted session's last server-confirmed selection on transient failure.
       setError(err.message || "Wallet data could not be loaded.");
     } finally {
       setLoading(false);
@@ -64,16 +66,19 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWallet
     setSaving(true);
     setError("");
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets/active", {
-        method: "POST",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ wallet_id: nextId }),
-      });
-      const data = await response.json().catch(() => ({}));
+      const { response, data } = await fetchDashboardWalletWithTimeout(
+        apiBaseUrl + "/api/v1/wallets/active",
+        {
+          method: "POST",
+          headers: { ...authHeaders, "Content-Type": "application/json" },
+          body: JSON.stringify({ wallet_id: nextId }),
+        },
+        "Dashboard wallet switch request"
+      );
       if (!response.ok) throw new Error(data.detail || "Wallet switch failed.");
       const confirmedActiveId = data.active_wallet_id || nextId;
       // Switch the visible selection immediately; do not wait for a second list
-      // request that can briefly return an empty/stale result.
+      // request that may briefly return an older snapshot.
       setActiveWalletId(confirmedActiveId);
       setWallets(current => current.map(item => ({ ...item, active: String(item.id) === String(confirmedActiveId) })));
       await loadWallets();

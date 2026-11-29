@@ -7,6 +7,8 @@ const appCssSource = readFileSync(new URL("./App.css", import.meta.url), "utf8")
 const featureSource = readFileSync(new URL("./FeaturePage.jsx", import.meta.url), "utf8");
 const receiptCenterSource = readFileSync(new URL("./ReceiptCenter.jsx", import.meta.url), "utf8");
 const activityTraceSource = readFileSync(new URL("./ActivityTrace.jsx", import.meta.url), "utf8");
+const portfolioRefreshSource = readFileSync(new URL("./FeaturePage.jsx", import.meta.url), "utf8");
+const dashboardWalletPanelSource = readFileSync(new URL("./DashboardWalletPanel.jsx", import.meta.url), "utf8");
 const walletVaultSource = readFileSync(new URL("./WalletVault.jsx", import.meta.url), "utf8");
 const walletAddressesSource = readFileSync(new URL("./wallet-addresses.js", import.meta.url), "utf8");
 const walletAddressBalanceSource = readFileSync(new URL("./wallet-address-balance.js", import.meta.url), "utf8");
@@ -18,6 +20,40 @@ const aptSource = readFileSync(new URL("../../../apps/android-aptido/app/src/mai
 import { NAVIGATION_ICONS, ROOT_SHORTCUTS, WALLET_NAVIGATION } from "./navigation.js";
 import { validateWalletListResponse } from "./wallet-list-response.js";
 import { readAccountWalletPage, resolveWalletPageFromHash, walletPageStorageKey } from "./wallet-page-navigation.js";
+
+test("Wallets bounds wallet and saved-address list requests and exposes timeout failures", () => {
+  assert.match(featureSource, /WALLET_LIST_REQUEST_TIMEOUT_MS = 20000/);
+  assert.match(featureSource, /async function fetchWalletListWithTimeout\(/);
+  const helperStart = featureSource.indexOf("async function fetchWalletListWithTimeout");
+  const helperEnd = featureSource.indexOf("const WALLET_ADDRESS_BALANCE_TIMEOUT_MS", helperStart);
+  const helper = featureSource.slice(helperStart, helperEnd);
+  assert.match(helper, /controller\.abort\(\)/);
+  assert.match(helper, /await response\.json\(\)/);
+  assert.match(helper, /window\.clearTimeout\(timeoutId\)/);
+  assert.match(helper, /timed out after 20 seconds/);
+  const loadAddressesStart = featureSource.indexOf("const loadAddresses = async");
+  const loadAddressesEnd = featureSource.indexOf("const loadWallets = async", loadAddressesStart);
+  const addressLoader = featureSource.slice(loadAddressesStart, loadAddressesEnd);
+  assert.match(addressLoader, /fetchWalletListWithTimeout/);
+  assert.match(addressLoader, /Saved address list is unavailable/);
+  const loadWalletsStart = featureSource.indexOf("const loadWallets = async");
+  const loadWalletsEnd = featureSource.indexOf("useEffect(() => {\n    loadWallets();", loadWalletsStart);
+  const walletLoader = featureSource.slice(loadWalletsStart, loadWalletsEnd);
+  assert.match(walletLoader, /fetchWalletListWithTimeout/);
+  assert.match(walletLoader, /setMessage\(error\.message/);
+});
+
+test("manual public-address attachment bounds both the save and server-confirmation requests", () => {
+  const start = featureSource.indexOf("const addAddress = async () =>");
+  const end = featureSource.indexOf("const verifyAddressOwnership = async", start);
+  const flow = featureSource.slice(start, end);
+  assert.equal((flow.match(/fetchWalletListWithTimeout\(/g) || []).length, 2,
+    "address save and persistence confirmation must both use the bounded request helper");
+  assert.match(flow, /Wallet address attachment request/);
+  assert.match(flow, /Saved address confirmation request/);
+  assert.match(flow, /Address saved but not ownership-verified/);
+  assert.match(flow, /No transaction was sent/);
+});
 
 test("wallet switching validates the server-confirmed active wallet before refreshing balances", () => {
   assert.match(featureSource, /validateWalletActivationResponse\(data, id\)/);
@@ -603,7 +639,7 @@ test("Wallet switch reloads the server-selected wallet even when live refresh fa
   const start = featureSource.indexOf("const switchWallet = async id =>");
   const end = featureSource.indexOf("const addAddress = async", start);
   const source = featureSource.slice(start, end);
-  const refreshStart = source.indexOf("const refreshResponse = await fetch");
+  const refreshStart = source.indexOf("const { response: refreshResponse, data: refreshData } = await fetchWalletMutationWithTimeout");
   const refreshCatch = source.indexOf("} catch (error) {", refreshStart);
   const canonicalReload = source.indexOf("await loadWallets()", refreshCatch);
   assert.ok(refreshStart >= 0 && refreshCatch > refreshStart, "refresh must have an isolated failure handler");
@@ -901,4 +937,113 @@ test("a valid deep link takes precedence over that account's saved page", () => 
   const storage = { getItem: () => "Wallets" };
   assert.equal(readAccountWalletPage(storage, "user_a", pages, "#Transactions"), "Transactions");
   assert.equal(readAccountWalletPage(storage, "user_a", pages, "#Not-A-Page"), "Wallets");
+});
+
+
+test("WalletVault bounds API and backup network requests", () => {
+  assert.ok(walletVaultSource.includes("WALLET_VAULT_REQUEST_TIMEOUT_MS = 20000"));
+  assert.ok(walletVaultSource.includes("async function fetchWithTimeout"));
+  assert.ok(walletVaultSource.includes("controller.abort()"));
+  assert.ok(walletVaultSource.includes("timed out after 20 seconds"));
+  assert.equal((walletVaultSource.match(/\bfetch\(/g) || []).length, 1, "only the timeout helper may call fetch directly");
+  assert.ok(walletVaultSource.includes('fetchWithTimeout(apiBaseUrl + "/api/v1/wallets"'));
+  assert.ok(walletVaultSource.includes('fetchWithTimeout("https://www.googleapis.com/drive/v3/files?'));
+});
+
+
+test("Transactions bounds activity-trace requests and keeps timeout failures explicit", () => {
+  assert.match(activityTraceSource, /new AbortController\(\)/);
+  assert.match(activityTraceSource, /setTimeout\(\(\) => controller\.abort\(\), 20000\)/);
+  assert.match(activityTraceSource, /signal: controller\.signal/);
+  assert.match(activityTraceSource, /clearTimeout\(timeoutId\)/);
+  assert.match(activityTraceSource, /Wallet activity request timed out after 20 seconds/);
+  assert.match(activityTraceSource, /Activity remains unavailable/);
+});
+
+test("Dashboard active-wallet list and switch requests have bounded timeout handling", () => {
+  assert.ok(dashboardWalletPanelSource.includes("DASHBOARD_WALLET_REQUEST_TIMEOUT_MS = 20000"));
+  assert.ok(dashboardWalletPanelSource.includes("async function fetchDashboardWalletWithTimeout("));
+  const helperStart = dashboardWalletPanelSource.indexOf("async function fetchDashboardWalletWithTimeout");
+  const helperEnd = dashboardWalletPanelSource.indexOf("\n  useEffect(", helperStart);
+  const helper = dashboardWalletPanelSource.slice(helperStart, helperEnd);
+  for (const expected of [
+    "new AbortController()",
+    "controller.abort()",
+    "signal: controller.signal",
+    "await response.json()",
+    "timed out after 20 seconds",
+    "Wallet state is unavailable; retry",
+    "window.clearTimeout(timeoutId)",
+  ]) assert.ok(helper.includes(expected), "timeout helper must include " + expected);
+  assert.equal(dashboardWalletPanelSource.split("fetchDashboardWalletWithTimeout(").length - 1, 3,
+    "wallet list and active-wallet switch must both use the shared timeout helper");
+  assert.equal(dashboardWalletPanelSource.split("fetch(").length - 1, 1,
+    "only the timeout helper may call fetch directly");
+});
+
+test("Portfolio balance and price refresh requests abort after 20 seconds", () => {
+  assert.ok(portfolioRefreshSource.includes("PORTFOLIO_REFRESH_REQUEST_TIMEOUT_MS = 20000"));
+  assert.ok(portfolioRefreshSource.includes("async function fetchPortfolioRefreshWithTimeout("));
+  const helperStart = portfolioRefreshSource.indexOf("async function fetchPortfolioRefreshWithTimeout");
+  const helperEnd = portfolioRefreshSource.indexOf("const WALLET_LIST_REQUEST_TIMEOUT_MS", helperStart);
+  const helper = portfolioRefreshSource.slice(helperStart, helperEnd);
+  for (const expected of [
+    "new AbortController()",
+    "controller.abort()",
+    "signal: controller.signal",
+    "await response.json()",
+    "timed out after 20 seconds",
+    "Portfolio data is unavailable; retry",
+    "window.clearTimeout(timeoutId)",
+  ]) assert.ok(helper.includes(expected), "portfolio timeout helper must include " + expected);
+  assert.equal((portfolioRefreshSource.split("fetchPortfolioRefreshWithTimeout(").slice(1)).length, 3,
+    "both balance and price refresh operations must use the timeout helper");
+  assert.ok(portfolioRefreshSource.includes('"Portfolio balance refresh"'));
+  assert.ok(portfolioRefreshSource.includes('"Portfolio price refresh"'));
+  assert.ok(portfolioRefreshSource.includes("market prices are unavailable"));
+});
+
+test("dashboard market price requests abort after 20 seconds including JSON parsing", () => {
+  assert.ok(appSource.includes("MARKET_PRICE_REQUEST_TIMEOUT_MS = 20000"));
+  const helperStart = appSource.indexOf("async function fetchMarketPricesWithTimeout");
+  const helperEnd = appSource.indexOf("const BALANCE_VERIFICATION_TIMEOUT_MS", helperStart);
+  const helper = appSource.slice(helperStart, helperEnd);
+  for (const expected of [
+    "new AbortController()",
+    "controller.abort()",
+    "signal: controller.signal",
+    "await response.json()",
+    "Market price request timed out after 20 seconds",
+    "Last verified quotes are preserved",
+    "window.clearTimeout(timeoutId)",
+  ]) assert.ok(helper.includes(expected), "market price timeout helper must include " + expected);
+  assert.equal((appSource.match(/fetchMarketPricesWithTimeout\(/g) || []).length, 3,
+    "manual and automatic market price refreshes must use the bounded helper");
+});
+
+
+test("Dashboard wallet bootstrap and activity requests abort after 20 seconds including JSON parsing", () => {
+  assert.ok(appSource.includes("DASHBOARD_BOOTSTRAP_REQUEST_TIMEOUT_MS = 20000"));
+  const helperStart = appSource.indexOf("async function fetchDashboardBootstrapWithTimeout");
+  const helperEnd = appSource.indexOf("const MARKET_PRICE_REQUEST_TIMEOUT_MS", helperStart);
+  const helper = appSource.slice(helperStart, helperEnd);
+  for (const expected of [
+    "new AbortController()",
+    "controller.abort()",
+    "signal: controller.signal",
+    "await response.json()",
+    "timed out after 20 seconds",
+    "Existing verified wallet and activity data are preserved",
+    "window.clearTimeout(timeoutId)",
+  ]) assert.ok(helper.includes(expected), "dashboard bootstrap timeout helper must include " + expected);
+  for (const expected of [
+    '/api/v1/wallet',
+    '/api/v1/wallet/refresh',
+    '/api/v1/prices/refresh',
+    '/api/v1/wallet/connect',
+    '/api/v1/transactions',
+    '/api/v1/transactions/sync',
+  ]) assert.ok(appSource.includes(expected), "expected bounded dashboard endpoint " + expected);
+  assert.equal((appSource.match(/fetchDashboardBootstrapWithTimeout\(/g) || []).length, 7,
+    "saved wallet, chain sync, price refresh, connection status, history and live sync must use the bounded helper");
 });
