@@ -639,7 +639,7 @@ test("Wallet switch reloads the server-selected wallet even when live refresh fa
   const start = featureSource.indexOf("const switchWallet = async id =>");
   const end = featureSource.indexOf("const addAddress = async", start);
   const source = featureSource.slice(start, end);
-  const refreshStart = source.indexOf("const refreshResponse = await fetch");
+  const refreshStart = source.indexOf("const { response: refreshResponse, data: refreshData } = await fetchWalletMutationWithTimeout");
   const refreshCatch = source.indexOf("} catch (error) {", refreshStart);
   const canonicalReload = source.indexOf("await loadWallets()", refreshCatch);
   assert.ok(refreshStart >= 0 && refreshCatch > refreshStart, "refresh must have an isolated failure handler");
