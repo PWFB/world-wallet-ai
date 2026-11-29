@@ -70,7 +70,10 @@ test("wallet helper signs only the exact prepared message", async () => {
   });
   assert.equal(result.signerAddress, authority.publicKey.toBase58());
   assert.equal(result.messageUnchanged, true);
-  assert.ok(result.signedTransactionBase64.length > encoded.length);
+  const signedBytes = Buffer.from(result.signedTransactionBase64, "base64");
+  const signedTransaction = Transaction.from(signedBytes);
+  assert.equal(signedTransaction.verifySignatures(), true);
+  assert.notEqual(signedTransaction.signatures[0].signature, null);
 });
 
 test("wallet helper rejects the wrong connected signer before asking for a signature", async () => {
