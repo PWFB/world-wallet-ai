@@ -1,7 +1,7 @@
 # BALMZ Release Readiness
 
 Last reviewed: 2026-11-29  
-Repository baseline: `main` at `b65494e9f0d862f2c54e83c90add25dc0011c011`  
+Repository baseline: `main` at `34e8b2ec72e8371868ebab3f1dadcdee3d7291d3`  
 Status: **PRE-LAUNCH — DO NOT ANNOUNCE AS LIVE OR LISTED**
 
 This is the release-control record for BALMZ. It distinguishes checked-in source and approved allocation policy from actions that require a wallet signature, real assets, external verification, or an independent auditor.
@@ -13,9 +13,9 @@ This section supersedes any older repository-baseline timestamp above. It record
 
 | Check | Current evidence | Result |
 |---|---|---|
-| World Wallet AI application CI | Main web/API CI and price-cache regression workflows passed on `b65494e`. | PASS for application commit only |
-| Render frontend | Live deployment on exact commit `b65494e9f0d862f2c54e83c90add25dc0011c011`. | PASS |
-| Render backend | Live deployment on exact commit `b65494e9f0d862f2c54e83c90add25dc0011c011`. | PASS |
+| World Wallet AI application CI | Main web/API CI passed on `34e8b2e`; Solana mint-preparation and wallet-delivery signature tests are included. The price-cache regression workflow is tracked separately. | PASS for application commit only |
+| Render frontend | Live deployment on exact commit `34e8b2ec72e8371868ebab3f1dadcdee3d7291d3` (Render deploy `dep-dc5nk68u01pc739drj70`). | PASS |
+| Render backend | Live deployment on exact commit `34e8b2ec72e8371868ebab3f1dadcdee3d7291d3` (Render deploy `dep-dc5nka6i0phs73ee82fg`). | PASS |
 | EVM production deployments | No verified Ethereum or BNB Mainnet contract addresses, deployment receipts, or explorer source links recorded. | BLOCKED |
 | Solana production mint | No verified Solana Mainnet mint recorded. The known `HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF` address is Devnet-only. | BLOCKED |
 | Treasury ownership | Mainnet treasury ownership proof and current configured receiver are not independently evidenced in this release register. | BLOCKED |
@@ -29,12 +29,35 @@ This section supersedes any older repository-baseline timestamp above. It record
 - Do not enable presale flags, publish payment instructions, create liquidity pools, or revoke token authorities based only on application CI or Render deployment success.
 - Keep the $7 USD presale target distinct from the 1 BALMZ-SOL = 1 SOL launch target; neither establishes a guaranteed market price or liquidity.
 
+
+## 0.1 Verified implementation update (2026-11-29)
+
+- PR #444 merged the Solana Mainnet mint-preparation helper. It accepts only the canonical Mainnet-beta genesis hash, requires the configured authority wallet to sign the exact reviewed transaction, and returns a signed transaction payload with `broadcasted: false`. It does not send the transaction or return the ephemeral mint secret key.
+- PR #445 merged a stronger Solana delivery regression assertion: the signed transaction message must match the prepared message byte-for-byte and all required signatures must verify cryptographically.
+- Main World Wallet AI CI passed on merge commit `34e8b2ec72e8371868ebab3f1dadcdee3d7291d3` (web build and API regression suite).
+- Render frontend and backend are both Live on that exact commit. Frontend deploy: `dep-dc5nk68u01pc739drj70`; backend deploy: `dep-dc5nka6i0phs73ee82fg`.
+- The Solana mint helper is preparation only. It is not evidence of a deployed mint, funded token account, treasury ownership, or successful delivery.
+- Existing delivery implementation builds and validates wallet-signed SPL `TransferChecked` transactions and has tests. The refund runbook is explicitly manual: no automatic refund transaction service is implemented. Database allocation/settlement is not on-chain token delivery.
+- The production token metadata JSON remains a draft: logo approval, canonical website, immutable metadata URI, and immutable image URI are null/unset in `assets/balmz/project-metadata.json`.
+
+## 0.2 Required external evidence still outstanding
+
+1. Owner-supplied and independently verified Ethereum Mainnet token + reserve vesting contract addresses, deployment receipts, chain IDs, source verification URLs, and reserve beneficiary proof.
+2. Owner-supplied and independently verified BNB Chain Mainnet token address, deployment receipt, chain ID, and source verification URL.
+3. Explicitly approved Solana Mainnet mint-authority and distribution-owner addresses; a finalized mint transaction; independent RPC/explorer verification of mint, 9 decimals, exact 10B supply, token account, and authorities.
+4. Exact configured treasury address signed by its controlling wallet using the existing challenge/verify workflow; record the verification proof and do not set the release flag by hand.
+5. Independent qualified contract audit with report, exact source commit/address scope, findings, and remediation evidence. Internal CI is not an independent audit.
+6. Owner-approved logo and metadata, published to an immutable public URI and verified by fetching the JSON/image without authentication; canonical public website and disclosures.
+7. Full delivery/refund/reconciliation operational test evidence. Refund remains a manual, two-person-approved outbound SOL process; do not describe it as automated.
+
+The repository currently does not contain enough verified public production address evidence to identify the authorized Ethereum, BNB, or Solana assets. Do not infer addresses from connected user wallets, Devnet, token symbol/name matches, or undocumented environment values.
+
 ## Executive status
 
 | Workstream | Current evidence | Status |
 |---|---|---|
-| 1. Token contracts | EVM Solidity token and immutable reserve vesting sources exist. No production deployment manifest was found in the repository tree. No Solana Mainnet mint program/deployment artifact was found in the inspected tree. | **PARTIAL** |
-| 2. Supply and mint policy | The source defines a 31,000,000,000 BALMZ global allocation target. EVM supply is fixed per allowed chain. The Solana 10B allocation still needs an implemented and verified Mainnet mint with 9 decimals and final authority settings. | **POLICY DEFINED; IMPLEMENTATION PARTIAL** |
+| 1. Token contracts | EVM Solidity token and immutable reserve vesting sources exist. No verified Ethereum or BNB production deployment manifest/receipt is recorded. Solana Mainnet mint transaction preparation is implemented and tested; no production mint deployment proof exists. | **PARTIAL** |
+| 2. Supply and mint policy | The source defines a 31,000,000,000 BALMZ global allocation target. EVM supply is fixed per allowed chain. Solana has a tested Mainnet-only 10B / 9-decimal wallet-signing preparation path; production mint creation, finalized supply verification, and final authority settings remain pending. | **POLICY DEFINED; IMPLEMENTATION PARTIAL** |
 | 3. Explorer verification | No Ethereum, BNB Chain, or Solana Mainnet contract/mint address plus verified explorer evidence is recorded in the checked-in release registry. | **PENDING** |
 | 4. Logo and metadata | Name, symbol, and intended decimals are specified in source/docs. An approved production logo, immutable image URL, canonical token metadata URI, and published metadata record are not evidenced. | **PARTIAL** |
 | 5. Website and documentation | Token documentation and release notes are now written in this branch. A dedicated public BALMZ website, canonical domain, and ownership/contact evidence are not yet recorded. | **DOCUMENTATION WRITTEN; WEBSITE PENDING** |
@@ -55,7 +78,7 @@ This section supersedes any older repository-baseline timestamp above. It record
 ### Missing/unchecked items
 
 - No verified Ethereum or BNB Mainnet deployment addresses/receipts/source-verification URLs are recorded in this repository.
-- No Solana Mainnet mint/program implementation or deployment proof was found in the inspected repository tree. The known Devnet mint is test-only and must not be reused on Mainnet.
+- A Mainnet-only Solana mint preparation helper is present at `apps/web/src/solana-mainnet-mint.js`, with regression tests at `apps/web/src/solana-mainnet-mint.test.js`. It builds (but does not broadcast) the mint-account creation, initialize-mint, associated-token-account creation, and exact 10B `MintToChecked` instructions. The known Devnet mint is test-only and must not be reused on Mainnet.
 - A source file is not proof that a contract was deployed, verified, audited, or that its supply is circulating.
 
 **Release gate:** do not announce a chain as live until its exact chain ID, address, deployment transaction, observed decimals/supply, authority state, and explorer source/metadata verification have been recorded.
@@ -76,7 +99,7 @@ Decimals:
 
 The Ethereum reserve is already included in the 31B total; it is not extra supply. The 1B initial Solana presale tranche described in the presale runbook is part of the 10B Solana allocation, not additional supply. Sepolia's 1B test deployment and local Hardhat test deployments are excluded from production totals.
 
-The EVM contracts have no public mint, owner, pause, proxy, or upgrade entry point. The Solana Mainnet mint authority decision must be implemented and verified; if the production supply is fixed, mint authority must be revoked after the intended 10B has been minted. Freeze authority must be separately decided and publicly disclosed; do not revoke or retain it by assumption.
+The EVM contracts have no public mint, owner, pause, proxy, or upgrade entry point. The Solana mint-preparation helper retains mint and freeze authority for the signing wallet; it does not broadcast or revoke either authority. After an actual production mint, independently verify the exact 10B supply, mint owner/program, decimals, distribution account and authority state. Any authority revocation is a separate owner-approved transaction after independent verification.
 
 ## 3. Explorer verification record
 
@@ -146,6 +169,6 @@ Do not label the token "audited" until a report for the exact deployed source/co
 
 **Current decision: NO-GO for public launch, liquidity opening, presale payment acceptance, or listing submission.**
 
-This no-go is not a statement that the source code is unusable; it reflects missing production Solana implementation/proofs, missing chain deployment records, missing public metadata/website evidence, missing funded-liquidity evidence, and missing independent audit sign-off.
+This no-go is not a statement that the source code is unusable; it reflects missing production Ethereum/BNB/Solana deployment proofs, treasury ownership proof, published/approved metadata and canonical website evidence, funded-liquidity evidence, and independent audit sign-off.
 
 The release owner can move a gate to PASS only by adding reproducible evidence to this file and the chain registry. Never replace missing evidence with an estimate, screenshot of an unverified wallet, an off-chain balance, or a promotional claim.
