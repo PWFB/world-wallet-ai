@@ -22,7 +22,7 @@ test("wallet switching validates the server-confirmed active wallet before refre
   const end = featureSource.indexOf("const addAddress = async", start);
   const flow = featureSource.slice(start, end);
   assert.ok(flow.indexOf("validateWalletActivationResponse(data, id)") < flow.indexOf("/api/v1/wallet/refresh"));
-  assert.match(flow, /const reloadResult = await loadWallets\\(\\)/);
+  assert.match(flow, /const reloadResult = await loadWallets\(\)/);
 });
 
 test("imported wallet attachment validates each saved public address against the server response", () => {
