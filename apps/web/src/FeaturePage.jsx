@@ -82,7 +82,13 @@ async function fetchWalletListWithTimeout(url, options = {}, operation = "Wallet
   const timeoutId = window.setTimeout(() => controller.abort(), WALLET_LIST_REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(url, { ...options, signal: controller.signal });
-    const data = await response.json().catch(() => ({}));
+    let data = {};
+    try {
+      data = await response.json();
+    } catch (error) {
+      // Preserve aborts during body parsing so the 20-second deadline covers the full request.
+      if (controller.signal.aborted || error?.name === "AbortError") throw error;
+    }
     return { response, data };
   } catch (error) {
     if (controller.signal.aborted) {
