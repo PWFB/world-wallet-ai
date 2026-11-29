@@ -1,5 +1,6 @@
 import { validateTransferDestination } from "./wallet-transfer-validation.js";
 import { validateWalletListResponse } from "./wallet-list-response.js";
+import { validateWalletActivationResponse } from "./wallet-activation-response.js";
 import { validateWalletAddressAttachResponse } from "./wallet-address-attach-response.js";
 import { lazy, useEffect, useRef, useState } from "react";
 import { getNeonAccessToken } from "./auth-client.js";
@@ -477,6 +478,7 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       const data = await response.json().catch(() => ({}));
       if (!isCurrentSwitch()) return;
       if (!response.ok) throw new Error(data.detail || "Unable to switch wallet.");
+      validateWalletActivationResponse(data, id);
 
       // Activation is the authoritative operation. A separate RPC refresh failure
       // must not leave the previous wallet selected in the client.

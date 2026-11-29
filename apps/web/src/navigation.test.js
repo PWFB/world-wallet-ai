@@ -16,6 +16,15 @@ const aptSource = readFileSync(new URL("../../../apps/android-aptido/app/src/mai
 import { NAVIGATION_ICONS, ROOT_SHORTCUTS, WALLET_NAVIGATION } from "./navigation.js";
 import { validateWalletListResponse } from "./wallet-list-response.js";
 
+test("wallet switching validates the server-confirmed active wallet before refreshing balances", () => {
+  assert.match(featureSource, /validateWalletActivationResponse\\(data, id\\)/);
+  const start = featureSource.indexOf("const switchWallet = async id =>");
+  const end = featureSource.indexOf("const addAddress = async", start);
+  const flow = featureSource.slice(start, end);
+  assert.ok(flow.indexOf("validateWalletActivationResponse(data, id)") < flow.indexOf("/api/v1/wallet/refresh"));
+  assert.match(flow, /const reloadResult = await loadWallets\\(\\)/);
+});
+
 test("imported wallet attachment validates each saved public address against the server response", () => {
   const start = walletVaultSource.indexOf("async function attachSelectedWalletToAccount()");
   const end = walletVaultSource.indexOf("async function verifySelectedWalletAddresses()", start);
