@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MIME_BY_EXTENSION = {
@@ -35,6 +35,11 @@ function statusLabel(value) {
 }
 
 export default function ReceiptCenter({ accessToken = "", apiBaseUrl = "", wallet = null, setActive }) {
+  const walletId = String(wallet?.wallet_id || wallet?.id || wallet?.walletId || "");
+  const walletIdRef = useRef(walletId);
+  walletIdRef.current = walletId;
+  const receiptRequestRef = useRef(0);
+  const transactionRequestRef = useRef(0);
   const [receipts, setReceipts] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, has_more: false });
@@ -65,7 +70,14 @@ export default function ReceiptCenter({ accessToken = "", apiBaseUrl = "", walle
   }), [accessToken]);
 
   const loadReceipts = useCallback(async () => {
-    if (!accessToken || !apiBaseUrl) return;
+    const requestId = ++receiptRequestRef.current;
+    const requestedWalletId = walletId;
+    if (!accessToken || !apiBaseUrl || !requestedWalletId) {
+      setReceipts([]);
+      setPagination({ total: 0, has_more: false });
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -84,33 +96,59 @@ export default function ReceiptCenter({ accessToken = "", apiBaseUrl = "", walle
         headers: authHeaders, cache: "no-store",
       });
       const data = await response.json().catch(() => ({}));
+      if (requestId !== receiptRequestRef.current || requestedWalletId !== walletIdRef.current) return;
       if (!response.ok) throw new Error(data.detail || "Receipt records could not be loaded.");
-      setReceipts(Array.isArray(data.receipts) ? data.receipts : []);
-      setPagination(data.pagination || { total: 0, has_more: false });
+      if (!Array.isArray(data.receipts) || !data.pagination || typeof data.pagination !== "object" || Array.isArray(data.pagination) || !Number.isSafeInteger(data.pagination.total) || data.pagination.total < data.receipts.length || typeof data.pagination.has_more !== "boolean") {
+        throw new Error("The receipt service returned an invalid record list or pagination metadata.");
+      }
+      setReceipts(data.receipts);
+      setPagination(data.pagination);
     } catch (cause) {
-      setError(cause?.message || "Receipt records could not be loaded.");
-      setReceipts([]);
+      if (requestId === receiptRequestRef.current && requestedWalletId === walletIdRef.current) {
+        setError(cause?.message || "Receipt records could not be loaded.");
+        setReceipts([]);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === receiptRequestRef.current && requestedWalletId === walletIdRef.current) setLoading(false);
     }
-  }, [accessToken, apiBaseUrl, authHeaders, kindFilter, statusFilter, networkFilter, issueFilter, sort, order, search]);
+  }, [accessToken, apiBaseUrl, authHeaders, walletId, kindFilter, statusFilter, networkFilter, issueFilter, sort, order, search]);
 
   const loadTransactions = useCallback(async () => {
-    if (!accessToken || !apiBaseUrl) return;
+    const requestId = ++transactionRequestRef.current;
+    const requestedWalletId = walletId;
+    if (!accessToken || !apiBaseUrl || !requestedWalletId) {
+      setTransactions([]);
+      return;
+    }
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/transactions?limit=100&offset=0", {
         headers: authHeaders, cache: "no-store",
       });
       const data = await response.json().catch(() => ({}));
-      if (response.ok) setTransactions(Array.isArray(data.transactions) ? data.transactions : []);
+      if (requestId !== transactionRequestRef.current || requestedWalletId !== walletIdRef.current) return;
+      if (!response.ok) throw new Error(data.detail || "Saved transactions could not be loaded.");
+      if (!Array.isArray(data.transactions)) throw new Error("The transaction service returned an invalid record list.");
+      setTransactions(data.transactions);
     } catch {
-      setTransactions([]);
+      if (requestId === transactionRequestRef.current && requestedWalletId === walletIdRef.current) setTransactions([]);
     }
-  }, [accessToken, apiBaseUrl, authHeaders]);
+  }, [accessToken, apiBaseUrl, authHeaders, walletId]);
 
   useEffect(() => {
+    receiptRequestRef.current += 1;
+    transactionRequestRef.current += 1;
+    setReceipts([]);
+    setTransactions([]);
+    setPagination({ total: 0, has_more: false });
+    setError("");
+    setMessage("");
+    setLoading(false);
     loadReceipts();
-  }, [loadReceipts]);
+    return () => {
+      receiptRequestRef.current += 1;
+      transactionRequestRef.current += 1;
+    };
+  }, [walletId, accessToken, loadReceipts]);
 
   useEffect(() => {
     loadTransactions();
