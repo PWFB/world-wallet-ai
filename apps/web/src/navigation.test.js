@@ -17,7 +17,7 @@ import { NAVIGATION_ICONS, ROOT_SHORTCUTS, WALLET_NAVIGATION } from "./navigatio
 import { validateWalletListResponse } from "./wallet-list-response.js";
 
 test("wallet switching validates the server-confirmed active wallet before refreshing balances", () => {
-  assert.match(featureSource, /validateWalletActivationResponse\\(data, id\\)/);
+  assert.match(featureSource, /validateWalletActivationResponse\(data, id\)/);
   const start = featureSource.indexOf("const switchWallet = async id =>");
   const end = featureSource.indexOf("const addAddress = async", start);
   const flow = featureSource.slice(start, end);
