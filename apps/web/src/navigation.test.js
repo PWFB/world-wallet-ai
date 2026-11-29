@@ -947,3 +947,13 @@ test("WalletVault bounds API and backup network requests", () => {
   assert.ok(walletVaultSource.includes('fetchWithTimeout(apiBaseUrl + "/api/v1/wallets"'));
   assert.ok(walletVaultSource.includes('fetchWithTimeout("https://www.googleapis.com/drive/v3/files?'));
 });
+
+
+test("Transactions bounds activity-trace requests and keeps timeout failures explicit", () => {
+  assert.match(activityTraceSource, /new AbortController\(\)/);
+  assert.match(activityTraceSource, /setTimeout\(\(\) => controller\.abort\(\), 20000\)/);
+  assert.match(activityTraceSource, /signal: controller\.signal/);
+  assert.match(activityTraceSource, /clearTimeout\(timeoutId\)/);
+  assert.match(activityTraceSource, /Wallet activity request timed out after 20 seconds/);
+  assert.match(activityTraceSource, /Activity remains unavailable/);
+});

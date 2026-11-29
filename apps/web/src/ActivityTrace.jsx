@@ -71,11 +71,25 @@ export default function ActivityTrace({ accessToken = "", apiBaseUrl = "", activ
     setError("");
     try {
       const url = apiBaseUrl + "/api/v1/wallet/activity-trace?limit=100&offset=" + offset;
-      const response = await fetch(url, {
-        headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" },
-        cache: "no-store",
-      });
-      const data = await response.json().catch(() => ({}));
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 20000);
+      let response;
+      let data;
+      try {
+        response = await fetch(url, {
+          headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        data = await response.json().catch(() => ({}));
+      } catch (requestError) {
+        if (controller.signal.aborted) {
+          throw new Error("Wallet activity request timed out after 20 seconds. Activity remains unavailable; retry when the API connection is stable.");
+        }
+        throw requestError;
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
       if (requestGeneration !== requestGenerationRef.current || requestedWalletId !== activeWalletIdRef.current) return null;
       if (!response.ok) throw new Error(data.detail || "Wallet activity trace could not be loaded.");
       if (!Array.isArray(data.events)) throw new Error("The activity service returned an invalid record list. No empty history was assumed.");
