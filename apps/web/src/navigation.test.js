@@ -960,20 +960,22 @@ test("Transactions bounds activity-trace requests and keeps timeout failures exp
 });
 
 test("Dashboard active-wallet list and switch requests have bounded timeout handling", () => {
-  assert.match(dashboardWalletPanelSource, /DASHBOARD_WALLET_REQUEST_TIMEOUT_MS = 20000/);
-  assert.match(dashboardWalletPanelSource, /async function fetchDashboardWalletWithTimeout\(/);
+  assert.ok(dashboardWalletPanelSource.includes("DASHBOARD_WALLET_REQUEST_TIMEOUT_MS = 20000"));
+  assert.ok(dashboardWalletPanelSource.includes("async function fetchDashboardWalletWithTimeout("));
   const helperStart = dashboardWalletPanelSource.indexOf("async function fetchDashboardWalletWithTimeout");
-  const helperEnd = dashboardWalletPanelSource.indexOf("\\n  useEffect(", helperStart);
+  const helperEnd = dashboardWalletPanelSource.indexOf("\n  useEffect(", helperStart);
   const helper = dashboardWalletPanelSource.slice(helperStart, helperEnd);
-  assert.match(helper, /new AbortController\(\)/);
-  assert.match(helper, /controller\\.abort\(\)/);
-  assert.match(helper, /signal: controller\\.signal/);
-  assert.match(helper, /await response\\.json\(\)/);
-  assert.match(helper, /timed out after 20 seconds/);
-  assert.match(helper, /Wallet state is unavailable; retry/);
-  assert.match(helper, /window\\.clearTimeout\(timeoutId\)/);
-  assert.equal((dashboardWalletPanelSource.match(/fetchDashboardWalletWithTimeout\\(/g) || []).length, 3,
+  for (const expected of [
+    "new AbortController()",
+    "controller.abort()",
+    "signal: controller.signal",
+    "await response.json()",
+    "timed out after 20 seconds",
+    "Wallet state is unavailable; retry",
+    "window.clearTimeout(timeoutId)",
+  ]) assert.ok(helper.includes(expected), "timeout helper must include " + expected);
+  assert.equal(dashboardWalletPanelSource.split("fetchDashboardWalletWithTimeout(").length - 1, 3,
     "wallet list and active-wallet switch must both use the shared timeout helper");
-  assert.equal((dashboardWalletPanelSource.match(/\\bfetch\(/g) || []).length, 1,
+  assert.equal(dashboardWalletPanelSource.split("fetch(").length - 1, 1,
     "only the timeout helper may call fetch directly");
 });
