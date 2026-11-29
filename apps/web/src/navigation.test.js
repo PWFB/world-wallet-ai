@@ -15,6 +15,7 @@ const returnCenterSource = readFileSync(new URL("./MainnetReturnCenter.jsx", imp
 const aptSource = readFileSync(new URL("../../../apps/android-aptido/app/src/main/java/com/balmz/aptido/MainActivity.kt", import.meta.url), "utf8");
 import { NAVIGATION_ICONS, ROOT_SHORTCUTS, WALLET_NAVIGATION } from "./navigation.js";
 import { validateWalletListResponse } from "./wallet-list-response.js";
+import { readAccountWalletPage, resolveWalletPageFromHash, walletPageStorageKey } from "./wallet-page-navigation.js";
 
 test("wallet switching validates the server-confirmed active wallet before refreshing balances", () => {
   assert.match(featureSource, /validateWalletActivationResponse\(data, id\)/);
@@ -849,4 +850,35 @@ test("imported wallet attachment validates canonical server profile before linki
   assert.match(attach, /const serverWalletId = createdWallet\.id/);
   assert.match(attach, /const serverWalletNumber = createdWallet\.walletNumber/);
   assert.doesNotMatch(attach, /profile\.wallet\?\.wallet_number \|\| entry\.walletNumber/);
+});
+
+
+test("wallet page deep links accept only known sidebar destinations", () => {
+  const pages = Object.values(WALLET_NAVIGATION).flat();
+  assert.equal(resolveWalletPageFromHash("#Portfolio", pages), "Portfolio");
+  assert.equal(resolveWalletPageFromHash("#Help%20%26%20Docs", pages), "Help & Docs");
+  assert.equal(resolveWalletPageFromHash("#Unknown%20Page", pages), "");
+  assert.equal(resolveWalletPageFromHash("#%E0%A4%A", pages), "");
+});
+
+test("saved wallet page state is isolated by authenticated account", () => {
+  const pages = Object.values(WALLET_NAVIGATION).flat();
+  const values = new Map([
+    ["ww_active_page_v1:user_a", "Wallets"],
+    ["ww_active_page_v1:user_b", "Transactions"],
+    ["ww_active_page", "Admin Editor"],
+  ]);
+  const storage = { getItem: key => values.get(key) || null };
+  assert.equal(walletPageStorageKey("user_a"), "ww_active_page_v1:user_a");
+  assert.equal(readAccountWalletPage(storage, "user_a", pages), "Wallets");
+  assert.equal(readAccountWalletPage(storage, "user_b", pages), "Transactions");
+  assert.equal(readAccountWalletPage(storage, "", pages), "Dashboard");
+  assert.equal(readAccountWalletPage(storage, "user_c", pages), "Dashboard");
+});
+
+test("a valid deep link takes precedence over that account's saved page", () => {
+  const pages = Object.values(WALLET_NAVIGATION).flat();
+  const storage = { getItem: () => "Wallets" };
+  assert.equal(readAccountWalletPage(storage, "user_a", pages, "#Transactions"), "Transactions");
+  assert.equal(readAccountWalletPage(storage, "user_a", pages, "#Not-A-Page"), "Wallets");
 });
