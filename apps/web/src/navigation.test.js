@@ -26,6 +26,15 @@ test("imported wallet attachment validates each saved public address against the
   assert.match(walletAddressAttachSource, /data\.address\.address/);
 });
 
+test("external wallet address attachment validates the exact wallet, network, and address response", () => {
+  const start = featureSource.indexOf("// Attach every saved external EVM address");
+  const end = featureSource.indexOf("const refreshActiveWallet = async", start);
+  const flow = featureSource.slice(start, end);
+  assert.match(flow, /validateWalletAddressAttachResponse\(data, walletId, externalNetwork, connection\.address\)/);
+  assert.match(flow, /if \(!response\.ok\) throw new Error/);
+  assert.ok(flow.indexOf("validateWalletAddressAttachResponse") < flow.indexOf("await loadAddresses(walletId)"));
+});
+
 test("transaction explorer links normalize whitespace and hyphenated network names correctly", () => {
   assert.ok(featureSource.includes('replace(/[\\s-]+/g, "_")'),
     "transaction explorer network normalization must use a whitespace character class");
