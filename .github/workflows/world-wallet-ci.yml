@@ -72,5 +72,7 @@ jobs:
         run: npm run test:token-amount
       - name: Run sidebar navigation regression tests
         run: npm run test:navigation
+      - name: Run Solana wallet-signing and Mainnet mint preparation tests
+        run: npm run test:solana-delivery
       - name: Build World Wallet web app
         run: npm run build
