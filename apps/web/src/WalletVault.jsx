@@ -48,6 +48,7 @@ function readVaultForAccount(userId, allowedServerWalletIds = []) {
 
 export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, onWalletSelected, activeWalletId = "", allowedServerWalletIds = [], serverWalletNumberById = {}, userId = "" }) {
   const [entries, setEntries] = useState([]);
+  const [vaultMode, setVaultMode] = useState("existing");
   const [walletName, setWalletName] = useState("Personal Wallet");
   const [password, setPassword] = useState("");
   const [network, setNetwork] = useState("ethereum");
@@ -268,6 +269,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
       setUnlocked(null);
       setUnlockedAddresses(null);
       setGenerated(null);
+      setVaultMode("existing");
       setMessage(importedEntries.length + " wallet(s) imported locally" + (duplicateCount ? "; " + duplicateCount + " duplicate(s) skipped" : "") + ". Public addresses are ready for review. Nothing was sent to the World Wallet AI backend; attach each wallet's public addresses only after reviewing them.");
     } catch (error) {
       setMessage(error?.message || "The selected backup could not be imported.");
@@ -1477,6 +1479,17 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
 
   return <section className="wallet-vault">
     <article className="panel action-panel">
+      <p className="feature-kicker">WALLET VAULT</p>
+      <h2>Choose your wallet</h2>
+      <p className="muted">Continue with a wallet already saved on this device, create a new independent wallet, or import an existing wallet backup.</p>
+      <div className="feature-grid">
+        <button type="button" className={vaultMode === "existing" ? "primary" : "secondary"} onClick={() => setVaultMode("existing")}>Existing wallet</button>
+        <button type="button" className={vaultMode === "generate" ? "primary" : "secondary"} onClick={() => setVaultMode("generate")}>Generate wallet</button>
+        <button type="button" className={vaultMode === "import" ? "primary" : "secondary"} onClick={() => setVaultMode("import")}>Import wallet</button>
+      </div>
+      {vaultMode === "existing" && entries.length === 0 && <div className="security-note">No encrypted wallets are saved locally yet. Choose Generate wallet to create a new wallet, or Import wallet to restore an existing one.</div>}
+    </article>
+    {vaultMode === "generate" && <article className="panel action-panel">
       <p className="feature-kicker">NON-CUSTODIAL WALLET VAULT</p>
       <h2>Generate a signing wallet</h2>
       <p className="muted">A new independent wallet is generated in this browser. It derives the complete mainnet address set and separate testnet/devnet addresses. Only public addresses and an 11-digit wallet number are sent to your account; encrypted recovery material stays on this device.</p>
@@ -1487,7 +1500,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
       <label>Local vault password<input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="new-password" placeholder="At least 10 characters" /></label>
       <button className="primary feature-submit" disabled={busy || !accessToken} onClick={createWallet}>{busy ? "Generating secure wallet…" : "Generate complete wallet →"}</button>
       <div className="security-note">Sepolia RPC endpoint for public testnet access: {SEPOLIA_RPC}. CoinGecko supplies market prices, not blockchain RPC. For production, the server should use its configured WORLD_WALLET_SEPOLIA_RPC_URL.</div>
-    </article>
+    </article>}
 
     {message && <div className={/could not|failed|cannot|enter|choose|password|couldn't|error/i.test(message) ? "feature-error" : "feature-success"}>{message}</div>}
 
@@ -1519,6 +1532,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
     </article>}
 
     <article className="panel action-panel">
+      {vaultMode === "import" && <>
       <p className="feature-kicker">GOOGLE DRIVE WALLET BACKUPS</p>
       <h2>Connect and import an existing wallet</h2>
       <p className="muted">Google Drive access is read-only. The app lists likely wallet-backup files; only a file you select is downloaded and inspected locally in this browser. Recovery phrases and private keys are never sent to the World Wallet AI backend.</p>
@@ -1539,6 +1553,8 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
       <label>Import a backup from this device (.json or .txt)<input type="file" accept=".json,.txt,.wallet,.backup,application/json,text/plain,application/octet-stream" onChange={handleLocalBackupFile} disabled={busy || driveBusy} /></label>
       <label>New local vault password for a plain 12/24-word phrase<input type="password" value={importPassword} onChange={event => setImportPassword(event.target.value)} autoComplete="new-password" placeholder="At least 10 characters; used only on this device" /></label>
       <div className="security-note">Supported formats: World Wallet AI encrypted backup JSON, or a TXT/JSON file containing one 12- or 24-word recovery phrase. Image/photo OCR and Google Docs-native files are not enabled. Plain phrases are encrypted immediately in this browser before they are saved.</div>
+      </>}
+      {vaultMode === "existing" && <>
       {selected && !selected.serverWalletId && <div className="feature-grid">
         <button type="button" className="primary" disabled={busy || !unlocked || !unlockedAddresses} onClick={attachSelectedWalletToAccount}>Attach verified wallet to account (public addresses only)</button>
         <button type="button" className="secondary" disabled={busy} onClick={downloadEncryptedBackup}>Download encrypted backup</button>
@@ -1666,7 +1682,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
       </div>
     </div>
       {selected && <button className="secondary" onClick={() => forgetLocalEntry(selected.walletId)}>Remove encrypted copy from this browser</button>}
-      <div className="security-note">Local signing supports message signatures, typed-data signatures, direct Sepolia test transfers, and WalletCore native/selected ERC-20 transfers for an unlocked matching EIP-7702 owner key. The WalletCore route is guarded by an exact delegation-code check and explicit transaction confirmation.</div>
+      <div className="security-note">Local signing supports message signatures, typed-data signatures, direct Sepolia test transfers, and WalletCore native/selected ERC-20 transfers for an unlocked matching EIP-7702 owner key. The WalletCore route is guarded by an exact delegation-code check and explicit transaction confirmation.</div>      </>}
     </article>
   </section>;
 }
