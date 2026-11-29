@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const appSource = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
 const appCssSource = readFileSync(new URL("./App.css", import.meta.url), "utf8");
 const featureSource = readFileSync(new URL("./FeaturePage.jsx", import.meta.url), "utf8");
+const receiptCenterSource = readFileSync(new URL("./ReceiptCenter.jsx", import.meta.url), "utf8");
 const activityTraceSource = readFileSync(new URL("./ActivityTrace.jsx", import.meta.url), "utf8");
 const walletVaultSource = readFileSync(new URL("./WalletVault.jsx", import.meta.url), "utf8");
 const walletAddressesSource = readFileSync(new URL("./wallet-addresses.js", import.meta.url), "utf8");
@@ -420,6 +421,15 @@ test("Transactions reloads and clears prior-wallet rows when the active wallet c
   assert.match(featureSource, /\[active, accessToken, apiBaseUrl, activeWalletId\]/);
   assert.match(featureSource, /setHistoryTransactions\(\[\]\)/);
   assert.match(featureSource, /transaction history.*active wallet/i);
+});
+
+test("Receipts & Issues clears previous-wallet data and ignores stale receipt and transaction responses", () => {
+  assert.match(receiptCenterSource, /const walletId = String\(wallet\?\.wallet_id \|\| wallet\?\.id \|\| wallet\?\.walletId \|\| ""\)/);
+  assert.match(receiptCenterSource, /requestedWalletId !== walletIdRef\.current/);
+  assert.match(receiptCenterSource, /requestId !== receiptRequestRef\.current/);
+  assert.match(receiptCenterSource, /requestId !== transactionRequestRef\.current/);
+  assert.match(receiptCenterSource, /setReceipts\(\[\]\);\s*setTransactions\(\[\]\);/);
+  assert.match(receiptCenterSource, /invalid record list or pagination metadata/);
 });
 
 test("Activity Trace is bound to the active wallet and discards stale or malformed pages", () => {
