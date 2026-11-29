@@ -56,6 +56,25 @@ const number = value => Number(value || 0).toLocaleString("en-US", { minimumFrac
 
 
 
+const PORTFOLIO_REFRESH_REQUEST_TIMEOUT_MS = 20000;
+
+async function fetchPortfolioRefreshWithTimeout(url, options = {}, operation = "Portfolio refresh request") {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), PORTFOLIO_REFRESH_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const data = await response.json();
+    return { response, data };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(operation + " timed out after 20 seconds. Portfolio data is unavailable; retry when the API or RPC connection is stable.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 const WALLET_LIST_REQUEST_TIMEOUT_MS = 20000;
 
 async function fetchWalletListWithTimeout(url, options = {}, operation = "Wallet list request") {
@@ -3688,11 +3707,11 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     try {
       const headers = await walletAuthHeaders(accessToken);
       if (!isCurrentRefresh()) return;
-      const response = await fetch(apiBaseUrl + "/api/v1/wallet/refresh", {
-        method: "POST",
-        headers,
-      });
-      const data = await response.json();
+      const { response, data } = await fetchPortfolioRefreshWithTimeout(
+        apiBaseUrl + "/api/v1/wallet/refresh",
+        { method: "POST", headers },
+        "Portfolio balance refresh"
+      );
       if (!isCurrentRefresh()) return;
       if (!response.ok) throw new Error(data.detail || "Wallet refresh failed.");
       const validated = validatePortfolioRefreshResponse(data, requestedWalletId);
@@ -3700,19 +3719,22 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
       let refreshedAssets = validated.assets;
       let verifiedUpdates = validated.updates;
       try {
-        const priceResponse = await fetch(apiBaseUrl + "/api/v1/prices/refresh", {
-          method: "POST",
-          headers,
-        });
-        const priced = await priceResponse.json();
+        const { response: priceResponse, data: priced } = await fetchPortfolioRefreshWithTimeout(
+          apiBaseUrl + "/api/v1/prices/refresh",
+          { method: "POST", headers },
+          "Portfolio price refresh"
+        );
         if (!isCurrentRefresh()) return;
         const pricedWalletId = String(priced?.wallet?.wallet_id || priced?.wallet?.id || "");
         if (priceResponse.ok && pricedWalletId === requestedWalletId && Array.isArray(priced.assets)) {
           refreshedWallet = priced.wallet;
           refreshedAssets = priced.assets;
         }
-      } catch {
+      } catch (priceError) {
         // Retain the authenticated wallet snapshot if the independent price provider is unavailable.
+        if (isCurrentRefresh()) {
+          setSyncMessage("Wallet balances refreshed, but market prices are unavailable: " + (priceError?.message || "price provider unavailable."));
+        }
       }
       if (!isCurrentRefresh()) return;
       onWalletUpdated?.({ wallet: refreshedWallet, assets: refreshedAssets, updates: verifiedUpdates });
