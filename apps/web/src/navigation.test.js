@@ -996,7 +996,7 @@ test("Portfolio balance and price refresh requests abort after 20 seconds", () =
     "Portfolio data is unavailable; retry",
     "window.clearTimeout(timeoutId)",
   ]) assert.ok(helper.includes(expected), "portfolio timeout helper must include " + expected);
-  assert.equal((portfolioRefreshSource.match(/fetchPortfolioRefreshWithTimeout\\(/g) || []).length, 3,
+  assert.equal((portfolioRefreshSource.split("fetchPortfolioRefreshWithTimeout(").slice(1)).length, 3,
     "both balance and price refresh operations must use the timeout helper");
   assert.ok(portfolioRefreshSource.includes('"Portfolio balance refresh"'));
   assert.ok(portfolioRefreshSource.includes('"Portfolio price refresh"'));
