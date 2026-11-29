@@ -10,6 +10,24 @@ import { verifyEip1271Signature, verifyEvmMessageSignature, verifyEvmTypedDataSi
 import { encodeOkxWalletCoreSelfExecution, isExpectedOkxWalletCoreDelegation, OKX_WALLETCORE_IMPLEMENTATION } from "./okx-walletcore.js";
 
 const VAULT_KEY = "world_wallet_encrypted_vault_v1";
+
+const WALLET_VAULT_REQUEST_TIMEOUT_MS = 20000;
+
+async function fetchWithTimeout(url, options = {}, operation = "Wallet request") {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), WALLET_VAULT_REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(operation + " timed out after 20 seconds. The result is unavailable; retry when the connection is stable.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 const SEPOLIA_RPC = (import.meta.env.VITE_WORLD_WALLET_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com").trim();
 const GOOGLE_API_KEY = String(import.meta.env.VITE_GOOGLE_API_KEY || "").trim();
 const GOOGLE_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
@@ -162,7 +180,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
 
   useEffect(() => {
     if (!accessToken) return;
-    fetch(apiBaseUrl + "/api/v1/tokens", { headers: { Authorization: "Bearer " + accessToken } })
+    fetchWithTimeout(apiBaseUrl + "/api/v1/tokens", { headers: { Authorization: "Bearer " + accessToken } })
       .then(async response => {
         const data = await response.json();
         if (response.ok) {
@@ -302,7 +320,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
               orderBy: "modifiedTime desc",
               fields: "nextPageToken,files(id,name,mimeType,size,modifiedTime)",
             });
-            const response = await fetch("https://www.googleapis.com/drive/v3/files?" + params.toString(), {
+            const response = await fetchWithTimeout("https://www.googleapis.com/drive/v3/files?" + params.toString(), {
               headers: { Authorization: "Bearer " + token },
             });
             const data = await response.json().catch(() => ({}));
@@ -341,7 +359,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
     setDriveBusy(true);
     setMessage("");
     try {
-      const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media&key=" + encodeURIComponent(GOOGLE_API_KEY), {
+      const response = await fetchWithTimeout("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media&key=" + encodeURIComponent(GOOGLE_API_KEY), {
         headers: { Authorization: "Bearer " + driveAccessToken },
       });
       if (!response.ok) {
@@ -386,7 +404,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
       ? accessToken
       : (await getNeonAccessToken()) || accessToken;
       if (!sessionToken) throw new Error("No valid sign-in session.");
-      const profileResponse = await fetch(apiBaseUrl + "/api/v1/wallets", {
+      const profileResponse = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
         body: JSON.stringify({ name: entry.name || "Imported wallet" }),
@@ -399,7 +417,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
       const attachmentFailures = [];
       for (const [addressNetwork, addressValue] of addressPairs) {
         try {
-          const addressResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses", {
+          const addressResponse = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses", {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
             body: JSON.stringify({ network: addressNetwork, address: addressValue, label: "imported " + serverWalletNumber }),
@@ -433,7 +451,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
             if (!recoveryPhrase && !["ethereum", "bnb", "polygon"].includes(proofNetwork)) {
               throw new Error("This local backup has no encrypted recovery phrase for deriving this network key.");
             }
-            const challengeResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses/challenge", {
+            const challengeResponse = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses/challenge", {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
               body: JSON.stringify({ network: proofNetwork, address: proofAddress }),
@@ -454,7 +472,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
             } else {
               proofSignature = await signSolanaMessage(recoveryPhrase, derivation, challenge.message);
             }
-            const verifyResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses/verify", {
+            const verifyResponse = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses/verify", {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
               body: JSON.stringify({ challenge_id: challenge.challenge_id, signature: proofSignature }),
@@ -518,7 +536,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
       const attached = [];
       for (const [networkName, publicAddress] of addressPairs) {
         try {
-          const response = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses", {
+          const response = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses", {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
             body: JSON.stringify({ network: networkName, address: publicAddress, label: "verified " + (walletNumber || "wallet") }),
@@ -549,7 +567,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
           if (!recoveryPhrase && !["ethereum", "bnb", "polygon"].includes(networkName)) {
             throw new Error("Encrypted recovery phrase is unavailable for deriving this network key.");
           }
-          const challengeResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses/challenge", {
+          const challengeResponse = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses/challenge", {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
             body: JSON.stringify({ network: networkName, address: publicAddress }),
@@ -569,7 +587,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
           } else {
             signature = await signSolanaMessage(recoveryPhrase, derivation, challenge.message);
           }
-          const verifyResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses/verify", {
+          const verifyResponse = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(walletId) + "/addresses/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
             body: JSON.stringify({ challenge_id: challenge.challenge_id, signature }),
@@ -672,7 +690,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
         ? accessToken
         : (await getNeonAccessToken()) || accessToken;
         if (!sessionToken) throw new Error("No valid sign-in session.");
-        const profileResponse = await fetch(apiBaseUrl + "/api/v1/wallets", {
+        const profileResponse = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
           body: JSON.stringify({ name: localEntry.name }),
@@ -686,7 +704,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
         const attachmentFailures = [];
         for (const [addressNetwork, addressValue] of Object.entries(addresses)) {
           try {
-            const addressResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses", {
+            const addressResponse = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses", {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
               body: JSON.stringify({ network: addressNetwork, address: addressValue, label: "generated " + serverWalletNumber }),
@@ -712,7 +730,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
           ];
           for (const [proofNetwork, proofAddress, proofType, derivation] of proofTargets) {
             try {
-              const challengeResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses/challenge", {
+              const challengeResponse = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses/challenge", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
                 body: JSON.stringify({ network: proofNetwork, address: proofAddress }),
@@ -731,7 +749,7 @@ export default function WalletVault({ accessToken, apiBaseUrl, onWalletCreated, 
               } else {
                 proofSignature = await signSolanaMessage(mnemonic, derivation, challenge.message);
               }
-              const verifyResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses/verify", {
+              const verifyResponse = await fetchWithTimeout(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(serverWalletId) + "/addresses/verify", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionToken },
                 body: JSON.stringify({ challenge_id: challenge.challenge_id, signature: proofSignature }),
