@@ -35,7 +35,7 @@ test("Wallets bounds wallet and saved-address list requests and exposes timeout 
   assert.match(addressLoader, /fetchWalletListWithTimeout/);
   assert.match(addressLoader, /Saved address list is unavailable/);
   const loadWalletsStart = featureSource.indexOf("const loadWallets = async");
-  const loadWalletsEnd = featureSource.indexOf("useEffect\(\(\) => \{\s*loadWallets\(\)/", loadWalletsStart);
+  const loadWalletsEnd = featureSource.indexOf("useEffect(() => {\n    loadWallets();", loadWalletsStart);
   const walletLoader = featureSource.slice(loadWalletsStart, loadWalletsEnd);
   assert.match(walletLoader, /fetchWalletListWithTimeout/);
   assert.match(walletLoader, /setMessage\(error\.message/);
