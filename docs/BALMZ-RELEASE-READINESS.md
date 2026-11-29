@@ -27,7 +27,8 @@ This section supersedes any older repository-baseline timestamp above. It record
 - Do not deploy another token or mint until the project owner has identified whether an existing production BALMZ asset exists and approved the exact chain/address plan. The Devnet mint is never a production substitute.
 - Do not use a public wallet balance as proof of treasury control. Complete the exact-address signed challenge from the wallet that controls the configured treasury.
 - Do not enable presale flags, publish payment instructions, create liquidity pools, or revoke token authorities based only on application CI or Render deployment success.
-- Keep the $7 USD presale target distinct from the 1 BALMZ-SOL = 1 SOL launch target; neither establishes a guaranteed market price or liquidity.
+- Set the owner-selected BALMZ-SOL presale reference price to **$12 USD per BALMZ token**. This is a proposed presale offer price only; it is not an observed market price, guaranteed value, exchange quote, or evidence of liquidity.
+- Keep the $12 USD presale reference price distinct from the 1 BALMZ-SOL = 1 SOL launch target; neither establishes a guaranteed market price or liquidity.
 
 
 ## 0.1 Verified implementation update (2026-11-29)
@@ -83,7 +84,16 @@ The repository currently does not contain enough verified public production addr
 
 **Release gate:** do not announce a chain as live until its exact chain ID, address, deployment transaction, observed decimals/supply, authority state, and explorer source/metadata verification have been recorded.
 
-## 2. Approved production supply policy
+## 2. Presale price policy
+
+- Owner-selected presale reference price: **$12 USD per BALMZ-SOL token**.
+- Scope: the Solana Mainnet presale tranche only; the 1,000,000,000-token tranche remains part of the existing 10,000,000,000 Solana allocation, not additional supply.
+- This is a stated presale offer/reference price, not a live market price, guaranteed exchange rate, valuation, return, or promise of liquidity. No public market price is established until a real, independently verifiable market exists.
+- The price must be displayed with USD denomination and clear network/token identity. Do not silently convert it to SOL or NGN using a stale rate; show a separately sourced, timestamped conversion only if that feature is later approved.
+- Do not accept payments or enable presale flags from this documentation change. Payment acceptance remains closed pending production mint and treasury verification, delivery/refund/reconciliation tests, independent audit, published metadata, and explicit owner release approval.
+- This price does not alter contract code, token supply, vesting, mint authority, or the 1 BALMZ-SOL = 1 SOL launch target.
+
+## 3. Approved production supply policy
 
 | Allocation | Production allocation |
 |---|---:|
@@ -101,7 +111,7 @@ The Ethereum reserve is already included in the 31B total; it is not extra suppl
 
 The EVM contracts have no public mint, owner, pause, proxy, or upgrade entry point. The Solana mint-preparation helper retains mint and freeze authority for the signing wallet; it does not broadcast or revoke either authority. After an actual production mint, independently verify the exact 10B supply, mint owner/program, decimals, distribution account and authority state. Any authority revocation is a separate owner-approved transaction after independent verification.
 
-## 3. Explorer verification record
+## 4. Explorer verification record
 
 Record one row per production chain after deployment:
 
@@ -113,7 +123,7 @@ Record one row per production chain after deployment:
 
 Do not substitute a Devnet mint, Sepolia contract, personal wallet, token account, or reserve/vesting address for a production token contract address.
 
-## 4. Metadata publication checklist
+## 5. Metadata publication checklist
 
 Canonical token identity:
 - Name: **BALMZ Token**
@@ -127,7 +137,7 @@ Canonical token identity:
 
 Publish the same approved name/symbol/description and approved artwork everywhere. Keep chain-specific contract/mint addresses distinct. Never use a testnet mint in production metadata. After publication, fetch the hosted JSON and image back from a clean, unauthenticated session and record the content URL and content hash.
 
-## 5. Website and documentation
+## 6. Website and documentation
 
 The token documentation is being completed in `Package-04-BALMZ-Token/docs/04-BALMZ/`. A dedicated public project website still needs a canonical domain, project-controlled hosting, privacy/contact disclosures, risk statement, contract registry, and a public link to the security report. Do not treat the World Wallet AI application as a substitute for a dedicated token information page unless the project explicitly adopts that role.
 
@@ -140,7 +150,7 @@ Required public content before listing applications:
 - security review/audit report and contact channel;
 - privacy policy and terms appropriate to the actual product and jurisdictions.
 
-## 6. Liquidity and trading controls
+## 7. Liquidity and trading controls
 
 No liquidity is established by this repository review. Before a public trading announcement, record:
 - DEX and exact pool address on each supported chain;
@@ -152,7 +162,7 @@ No liquidity is established by this repository review. Before a public trading a
 
 Do not advertise a price, depth, exchange listing, or liquidity lock without independently checkable evidence. The previously documented target of 1 BALMZ-SOL = 1 SOL is a target only; it is not a guaranteed market price and needs a disclosed mechanism and sufficient funded liquidity. Do not create a pool, approve a router, or transfer treasury assets without explicit owner review and approval.
 
-## 7. Security and launch sign-off
+## 8. Security and launch sign-off
 
 The existing Solidity unit tests and GitHub Actions contract workflow are useful automated checks, not an independent audit. Before launch:
 - run `npm ci`, `npm run compile`, and `npm test` from `contracts/` on the exact release commit;

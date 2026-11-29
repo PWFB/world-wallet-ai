@@ -4,6 +4,10 @@ BALMZ is a fixed-supply ERC-20 implementation using OpenZeppelin Contracts 5.6.1
 
 > **Pre-launch status:** these are source/build instructions, not proof of Mainnet deployment or a security audit. No production deployment manifest with verified token/vesting addresses and explorer source links is recorded in the release-readiness register. See [BALMZ Release Readiness](../docs/BALMZ-RELEASE-READINESS.md).
 
+## Presale price reference
+
+The owner-selected Solana Mainnet presale reference price is **$12 USD per BALMZ-SOL token**. This is a presale offer price only, not an established market price, guaranteed value, exchange quote, or liquidity claim. It applies to the planned 1-billion-token Solana presale tranche, which is included in (not added to) the 10-billion Solana allocation. Presale acceptance remains disabled until the release-readiness gates and explicit owner approval are complete. This price does not change token contract code, supply, vesting, or the separate 1 BALMZ-SOL = 1 SOL launch target.
+
 ## Global Mainnet supply plan
 
 The global production allocation is **31,000,000,000 BALMZ**:
