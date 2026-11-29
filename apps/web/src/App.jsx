@@ -296,41 +296,6 @@ function App() {
   const [rootSearch, setRootSearch] = useState("");
   const allWalletPages = Object.values(WALLET_NAVIGATION).flat();
   const [active, setActive] = useState(() => resolveWalletPageFromHash(window.location.hash, allWalletPages) || "Dashboard");
-  useEffect(() => {
-    if (!accountUserId) {
-      setActive("Dashboard");
-      return;
-    }
-    try {
-      setActive(readAccountWalletPage(localStorage, accountUserId, allWalletPages, window.location.hash));
-    } catch {
-      setActive(resolveWalletPageFromHash(window.location.hash, allWalletPages) || "Dashboard");
-    }
-  }, [accountUserId]);
-  useEffect(() => {
-    if (!accountUserId || !allWalletPages.includes(active)) return;
-    const key = walletPageStorageKey(accountUserId);
-    try { localStorage.setItem(key, active); } catch {}
-    const nextUrl = window.location.pathname + window.location.search + "#" + encodeURIComponent(active);
-    if (window.location.pathname + window.location.search + window.location.hash !== nextUrl) {
-      window.history.pushState({ walletPage: active }, "", nextUrl);
-    }
-  }, [active, accountUserId]);
-  useEffect(() => {
-    const restorePageFromLocation = () => {
-      const page = resolveWalletPageFromHash(window.location.hash, allWalletPages);
-      if (page) {
-        setSelectedCoin(null);
-        setActive(page);
-      }
-    };
-    window.addEventListener("popstate", restorePageFromLocation);
-    window.addEventListener("hashchange", restorePageFromLocation);
-    return () => {
-      window.removeEventListener("popstate", restorePageFromLocation);
-      window.removeEventListener("hashchange", restorePageFromLocation);
-    };
-  }, []);
 
   const [coinFilter, setCoinFilter] = useState("all");
   const [coinSearch, setCoinSearch] = useState("");
@@ -485,6 +450,42 @@ function App() {
   const [networkStatus, setNetworkStatus] = useState({});
   const [user, setUser] = useState(null);
   const accountUserId = String(user?.id || user?.userId || user?.user_id || user?.sub || "");
+  useEffect(() => {
+    if (!accountUserId) {
+      setActive("Dashboard");
+      return;
+    }
+    try {
+      setActive(readAccountWalletPage(localStorage, accountUserId, allWalletPages, window.location.hash));
+    } catch {
+      setActive(resolveWalletPageFromHash(window.location.hash, allWalletPages) || "Dashboard");
+    }
+  }, [accountUserId]);
+  useEffect(() => {
+    if (!accountUserId || !allWalletPages.includes(active)) return;
+    const key = walletPageStorageKey(accountUserId);
+    try { localStorage.setItem(key, active); } catch {}
+    const nextUrl = window.location.pathname + window.location.search + "#" + encodeURIComponent(active);
+    if (window.location.pathname + window.location.search + window.location.hash !== nextUrl) {
+      window.history.pushState({ walletPage: active }, "", nextUrl);
+    }
+  }, [active, accountUserId]);
+  useEffect(() => {
+    const restorePageFromLocation = () => {
+      const page = resolveWalletPageFromHash(window.location.hash, allWalletPages);
+      if (page) {
+        setSelectedCoin(null);
+        setActive(page);
+      }
+    };
+    window.addEventListener("popstate", restorePageFromLocation);
+    window.addEventListener("hashchange", restorePageFromLocation);
+    return () => {
+      window.removeEventListener("popstate", restorePageFromLocation);
+      window.removeEventListener("hashchange", restorePageFromLocation);
+    };
+  }, []);
+
   const portfolioCacheAccountRef = useRef("");
   useEffect(() => {
     if (!accountUserId) {
