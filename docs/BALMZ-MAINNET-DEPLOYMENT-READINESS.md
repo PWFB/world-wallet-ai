@@ -54,7 +54,16 @@ The EVM source and preflight currently expect this deployer/reserve beneficiary:
 
 `0xbbdb482ae0895e496676ec84501d2945a404ff2c`
 
-This address is hard-coded into the contract/preflight policy. It is not, by itself, proof that the project owner controls it or approves it. Confirm the exact address in the owner-controlled wallet UI before signing. Do not substitute a different wallet without a reviewed source change and new audit.
+The owner previously confirmed this exact address as the current OKX EVM wallet intended for Ethereum and BNB. This recovers the wallet identity, but it does not recover the claimed Ethereum deployment receipt/hash or prove the wallet currently has sufficient native gas. Confirm the address displayed in OKX matches before signing. Do not substitute a different wallet without a reviewed source change and new audit.
+
+### Wallet and receipt recovery result (2026-11-29)
+
+- Recovered OKX EVM deployer: `0xBbDb482aE0895e496676ec84501d2945a404FF2C` (Ethereum chain ID 1 and BNB chain ID 56 intended).
+- No exact Ethereum BALMZ contract address, deployment transaction hash, receipt, or explorer URL was recoverable from the checked GitHub repositories or prior conversation records. The owner previously said a receipt/hash existed, but it was not present in the retrievable record.
+- No verified production Solana wallet/mint authority public key was recovered in the reviewed record.
+- The current `contracts/scripts/deploy.js` signs with a configured local Hardhat private key; the Termux helper is Sepolia-only. Neither can be run by this review because no local signer session or owner signature is available. Do not ask the owner to disclose a private key or seed phrase.
+
+The remaining deployment action must be initiated and signed by the owner-controlled OKX wallet for EVM chains and the owner-controlled Solana wallet for Solana. A signed Mainnet transaction must be confirmed and recorded before any chain is marked deployed.
 
 Ethereum expected post-deployment state:
 - `name()` = `BALMZ Token`; `symbol()` = `BALMZ`; decimals = 18.
