@@ -7,6 +7,7 @@ const appCssSource = readFileSync(new URL("./App.css", import.meta.url), "utf8")
 const featureSource = readFileSync(new URL("./FeaturePage.jsx", import.meta.url), "utf8");
 const receiptCenterSource = readFileSync(new URL("./ReceiptCenter.jsx", import.meta.url), "utf8");
 const activityTraceSource = readFileSync(new URL("./ActivityTrace.jsx", import.meta.url), "utf8");
+const dashboardWalletPanelSource = readFileSync(new URL("./DashboardWalletPanel.jsx", import.meta.url), "utf8");
 const walletVaultSource = readFileSync(new URL("./WalletVault.jsx", import.meta.url), "utf8");
 const walletAddressesSource = readFileSync(new URL("./wallet-addresses.js", import.meta.url), "utf8");
 const walletAddressBalanceSource = readFileSync(new URL("./wallet-address-balance.js", import.meta.url), "utf8");
@@ -956,4 +957,25 @@ test("Transactions bounds activity-trace requests and keeps timeout failures exp
   assert.match(activityTraceSource, /clearTimeout\(timeoutId\)/);
   assert.match(activityTraceSource, /Wallet activity request timed out after 20 seconds/);
   assert.match(activityTraceSource, /Activity remains unavailable/);
+});
+
+test("Dashboard active-wallet list and switch requests have bounded timeout handling", () => {
+  assert.ok(dashboardWalletPanelSource.includes("DASHBOARD_WALLET_REQUEST_TIMEOUT_MS = 20000"));
+  assert.ok(dashboardWalletPanelSource.includes("async function fetchDashboardWalletWithTimeout("));
+  const helperStart = dashboardWalletPanelSource.indexOf("async function fetchDashboardWalletWithTimeout");
+  const helperEnd = dashboardWalletPanelSource.indexOf("\n  useEffect(", helperStart);
+  const helper = dashboardWalletPanelSource.slice(helperStart, helperEnd);
+  for (const expected of [
+    "new AbortController()",
+    "controller.abort()",
+    "signal: controller.signal",
+    "await response.json()",
+    "timed out after 20 seconds",
+    "Wallet state is unavailable; retry",
+    "window.clearTimeout(timeoutId)",
+  ]) assert.ok(helper.includes(expected), "timeout helper must include " + expected);
+  assert.equal(dashboardWalletPanelSource.split("fetchDashboardWalletWithTimeout(").length - 1, 3,
+    "wallet list and active-wallet switch must both use the shared timeout helper");
+  assert.equal(dashboardWalletPanelSource.split("fetch(").length - 1, 1,
+    "only the timeout helper may call fetch directly");
 });

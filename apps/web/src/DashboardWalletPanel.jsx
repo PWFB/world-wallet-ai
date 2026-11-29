@@ -19,6 +19,25 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWallet
   const [error, setError] = useState("");
   const authHeaders = useMemo(() => ({ Authorization: "Bearer " + accessToken }), [accessToken]);
 
+  const DASHBOARD_WALLET_REQUEST_TIMEOUT_MS = 20000;
+
+  async function fetchDashboardWalletWithTimeout(url, options = {}, operation = "Dashboard wallet request") {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), DASHBOARD_WALLET_REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      const data = await response.json().catch(() => ({}));
+      return { response, data };
+    } catch (err) {
+      if (controller.signal.aborted) {
+        throw new Error(operation + " timed out after 20 seconds. Wallet state is unavailable; retry when the API connection is stable.");
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
   useEffect(() => {
     if (!wallets.length || !activeWalletId) return;
     try {
@@ -35,8 +54,11 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWallet
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets", { headers: authHeaders });
-      const data = await response.json().catch(() => ({}));
+      const { response, data } = await fetchDashboardWalletWithTimeout(
+        apiBaseUrl + "/api/v1/wallets",
+        { headers: authHeaders },
+        "Dashboard wallet list request"
+      );
       if (!response.ok) throw new Error(data.detail || "Unable to load wallet profiles.");
       const nextWallets = Array.isArray(data.wallets) ? data.wallets : [];
       // A successful but temporarily empty response must not erase a wallet list
@@ -64,12 +86,15 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWallet
     setSaving(true);
     setError("");
     try {
-      const response = await fetch(apiBaseUrl + "/api/v1/wallets/active", {
-        method: "POST",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ wallet_id: nextId }),
-      });
-      const data = await response.json().catch(() => ({}));
+      const { response, data } = await fetchDashboardWalletWithTimeout(
+        apiBaseUrl + "/api/v1/wallets/active",
+        {
+          method: "POST",
+          headers: { ...authHeaders, "Content-Type": "application/json" },
+          body: JSON.stringify({ wallet_id: nextId }),
+        },
+        "Dashboard wallet switch request"
+      );
       if (!response.ok) throw new Error(data.detail || "Wallet switch failed.");
       const confirmedActiveId = data.active_wallet_id || nextId;
       // Switch the visible selection immediately; do not wait for a second list
