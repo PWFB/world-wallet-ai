@@ -41,6 +41,18 @@ test("Wallets bounds wallet and saved-address list requests and exposes timeout 
   assert.match(walletLoader, /setMessage\(error\.message/);
 });
 
+test("manual public-address attachment bounds both the save and server-confirmation requests", () => {
+  const start = featureSource.indexOf("const addAddress = async () =>");
+  const end = featureSource.indexOf("const verifyAddressOwnership = async", start);
+  const flow = featureSource.slice(start, end);
+  assert.equal((flow.match(/fetchWalletListWithTimeout\(/g) || []).length, 2,
+    "address save and persistence confirmation must both use the bounded request helper");
+  assert.match(flow, /Wallet address attachment request/);
+  assert.match(flow, /Saved address confirmation request/);
+  assert.match(flow, /Address saved but not ownership-verified/);
+  assert.match(flow, /No transaction was sent/);
+});
+
 test("wallet switching validates the server-confirmed active wallet before refreshing balances", () => {
   assert.match(featureSource, /validateWalletActivationResponse\(data, id\)/);
   const start = featureSource.indexOf("const switchWallet = async id =>");
