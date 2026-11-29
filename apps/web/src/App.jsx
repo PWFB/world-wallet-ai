@@ -98,6 +98,25 @@ function AssetIcon({ symbol, fallback = "•", logoUrl: registryLogoUrl = "" }) 
 const money = value => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "Unavailable" : `${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const number = value => Number(value || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 4 });
 
+const MARKET_PRICE_REQUEST_TIMEOUT_MS = 20000;
+
+async function fetchMarketPricesWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), MARKET_PRICE_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const data = await response.json().catch(() => ({}));
+    return { response, data };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("Market price request timed out after 20 seconds. Last verified quotes are preserved; retry when the market service is available.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 const BALANCE_VERIFICATION_TIMEOUT_MS = 20000;
 
 function validateBalanceVerificationReport(data) {
@@ -795,8 +814,7 @@ function App() {
     let lastError;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const response = await fetch(API_BASE_URL + "/api/v1/prices/market", { cache: "no-store" });
-        const data = await response.json().catch(() => ({}));
+        const { response, data } = await fetchMarketPricesWithTimeout(API_BASE_URL + "/api/v1/prices/market", { cache: "no-store" });
         if (!response.ok) throw new Error(data.detail || ("Market service returned " + response.status));
         if (!data.prices || typeof data.prices !== "object") throw new Error("Market service returned no price data.");
         setMarketPrices(data.prices);
@@ -819,8 +837,7 @@ function App() {
       let lastError;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          const response = await fetch(API_BASE_URL + "/api/v1/prices/market", { cache: "no-store" });
-          const data = await response.json().catch(() => ({}));
+          const { response, data } = await fetchMarketPricesWithTimeout(API_BASE_URL + "/api/v1/prices/market", { cache: "no-store" });
           if (!response.ok) throw new Error(data.detail || "Market prices unavailable");
           if (!data.prices || typeof data.prices !== "object") throw new Error("Market service returned no price data.");
           if (!cancelled) {
