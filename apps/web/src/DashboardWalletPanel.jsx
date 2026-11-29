@@ -2,18 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import "./DashboardWalletPanel.css";
 
 export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWalletSwitched }) {
-  const [wallets, setWallets] = useState(() => {
-    try {
-      const cached = JSON.parse(localStorage.getItem("world_wallet_last_confirmed_wallet_list_v1") || "null");
-      return Array.isArray(cached?.wallets) ? cached.wallets : [];
-    } catch { return []; }
-  });
-  const [activeWalletId, setActiveWalletId] = useState(() => {
-    try {
-      const cached = JSON.parse(localStorage.getItem("world_wallet_last_confirmed_wallet_list_v1") || "null");
-      return String(cached?.activeWalletId || "");
-    } catch { return ""; }
-  });
+  // Wallet lists are loaded from the authenticated server session. Do not seed
+  // this component from a browser-global cache that could belong to another account.
+  const [wallets, setWallets] = useState([]);
+  const [activeWalletId, setActiveWalletId] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -38,19 +30,12 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWallet
     }
   }
 
-  useEffect(() => {
-    if (!wallets.length || !activeWalletId) return;
-    try {
-      localStorage.setItem("world_wallet_last_confirmed_wallet_list_v1", JSON.stringify({
-        wallets,
-        activeWalletId: String(activeWalletId),
-        savedAt: new Date().toISOString(),
-      }));
-    } catch {}
-  }, [wallets, activeWalletId]);
-
   const loadWallets = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken) {
+      setWallets([]);
+      setActiveWalletId("");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -61,18 +46,13 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWallet
       );
       if (!response.ok) throw new Error(data.detail || "Unable to load wallet profiles.");
       const nextWallets = Array.isArray(data.wallets) ? data.wallets : [];
-      // A successful but temporarily empty response must not erase a wallet list
-      // the user already had on screen (especially immediately after switching).
-      if (nextWallets.length) {
-        setWallets(nextWallets);
-        const serverActiveId = data.active_wallet_id || nextWallets.find(item => item.active)?.id || "";
-        if (serverActiveId) setActiveWalletId(serverActiveId);
-      } else {
-        setWallets(current => current);
-        setActiveWalletId(current => current);
-      }
+      // The authenticated server response is authoritative, including an empty
+      // list. Never retain a previous account's wallets after a confirmed empty result.
+      setWallets(nextWallets);
+      const serverActiveId = data.active_wallet_id || nextWallets.find(item => item.active)?.id || "";
+      setActiveWalletId(serverActiveId);
     } catch (err) {
-      // Keep the last known wallet selection visible if a transient request fails.
+      // Keep only this mounted session's last server-confirmed selection on transient failure.
       setError(err.message || "Wallet data could not be loaded.");
     } finally {
       setLoading(false);
@@ -98,7 +78,7 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWallet
       if (!response.ok) throw new Error(data.detail || "Wallet switch failed.");
       const confirmedActiveId = data.active_wallet_id || nextId;
       // Switch the visible selection immediately; do not wait for a second list
-      // request that can briefly return an empty/stale result.
+      // request that may briefly return an older snapshot.
       setActiveWalletId(confirmedActiveId);
       setWallets(current => current.map(item => ({ ...item, active: String(item.id) === String(confirmedActiveId) })));
       await loadWallets();
