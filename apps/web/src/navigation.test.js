@@ -1002,3 +1002,21 @@ test("Portfolio balance and price refresh requests abort after 20 seconds", () =
   assert.ok(portfolioRefreshSource.includes('"Portfolio price refresh"'));
   assert.ok(portfolioRefreshSource.includes("market prices are unavailable"));
 });
+
+test("dashboard market price requests abort after 20 seconds including JSON parsing", () => {
+  assert.ok(appSource.includes("MARKET_PRICE_REQUEST_TIMEOUT_MS = 20000"));
+  const helperStart = appSource.indexOf("async function fetchMarketPricesWithTimeout");
+  const helperEnd = appSource.indexOf("const BALANCE_VERIFICATION_TIMEOUT_MS", helperStart);
+  const helper = appSource.slice(helperStart, helperEnd);
+  for (const expected of [
+    "new AbortController()",
+    "controller.abort()",
+    "signal: controller.signal",
+    "await response.json()",
+    "Market price request timed out after 20 seconds",
+    "Last verified quotes are preserved",
+    "window.clearTimeout(timeoutId)",
+  ]) assert.ok(helper.includes(expected), "market price timeout helper must include " + expected);
+  assert.equal((appSource.match(/fetchMarketPricesWithTimeout\(/g) || []).length, 3,
+    "manual and automatic market price refreshes must use the bounded helper");
+});
