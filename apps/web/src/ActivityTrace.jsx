@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 function short(value) {
   const text = String(value || "");
@@ -45,7 +45,10 @@ function friendlyStatus(event) {
   return "Not broadcast / unknown";
 }
 
-export default function ActivityTrace({ accessToken = "", apiBaseUrl = "", setActive }) {
+export default function ActivityTrace({ accessToken = "", apiBaseUrl = "", activeWalletId = "", setActive }) {
+  const requestGenerationRef = useRef(0);
+  const activeWalletIdRef = useRef(String(activeWalletId || ""));
+  activeWalletIdRef.current = String(activeWalletId || "");
   const [events, setEvents] = useState([]);
   const [pagination, setPagination] = useState({ limit: 100, offset: 0, total: 0, has_more: false, next_offset: null });
   const [loading, setLoading] = useState(false);
@@ -57,8 +60,10 @@ export default function ActivityTrace({ accessToken = "", apiBaseUrl = "", setAc
   const [lastLoaded, setLastLoaded] = useState(null);
 
   const loadPage = useCallback(async (offset = 0, append = false) => {
-    if (!accessToken || !apiBaseUrl) {
-      setError("Sign in and complete the wallet PIN check to load activity.");
+    const requestGeneration = offset === 0 ? ++requestGenerationRef.current : requestGenerationRef.current;
+    const requestedWalletId = String(activeWalletId || "");
+    if (!accessToken || !apiBaseUrl || !requestedWalletId) {
+      setError(!requestedWalletId ? "Select an active wallet to load activity." : "Sign in and complete the wallet PIN check to load activity.");
       return null;
     }
     setLoading(true);
@@ -70,24 +75,42 @@ export default function ActivityTrace({ accessToken = "", apiBaseUrl = "", setAc
         cache: "no-store",
       });
       const data = await response.json().catch(() => ({}));
+      if (requestGeneration !== requestGenerationRef.current || requestedWalletId !== activeWalletIdRef.current) return null;
       if (!response.ok) throw new Error(data.detail || "Wallet activity trace could not be loaded.");
-      const page = Array.isArray(data.events) ? data.events : [];
-      setEvents(current => append ? [...current, ...page.filter(item => !current.some(old => old.event_type === item.event_type && old.id === item.id))] : page);
-      setPagination(data.pagination || { limit: 100, offset, total: page.length, has_more: false, next_offset: null });
+      if (!Array.isArray(data.events)) throw new Error("The activity service returned an invalid record list. No empty history was assumed.");
+      const rawPagination = data.pagination;
+      const validPagination = rawPagination && typeof rawPagination === "object" && !Array.isArray(rawPagination) &&
+        Number.isSafeInteger(rawPagination.limit) && rawPagination.limit > 0 && rawPagination.limit <= 100 &&
+        Number.isSafeInteger(rawPagination.offset) && rawPagination.offset === offset &&
+        Number.isSafeInteger(rawPagination.total) && rawPagination.total >= offset + data.events.length &&
+        typeof rawPagination.has_more === "boolean" &&
+        (rawPagination.next_offset === null || (Number.isSafeInteger(rawPagination.next_offset) && rawPagination.next_offset >= 0)) &&
+        rawPagination.has_more === (offset + data.events.length < rawPagination.total) &&
+        (!rawPagination.has_more || rawPagination.next_offset === offset + data.events.length);
+      if (!validPagination) throw new Error("The activity service returned inconsistent pagination metadata. Refresh activity before continuing.");
+      if (data.events.some(item => !item || typeof item !== "object" || Array.isArray(item) || item.id === null || item.id === undefined || typeof item.event_type !== "string")) {
+        throw new Error("The activity service returned a malformed record. No activity was inferred.");
+      }
+      if (requestGeneration !== requestGenerationRef.current || requestedWalletId !== activeWalletIdRef.current) return null;
+      setEvents(current => append ? [...current, ...data.events.filter(item => !current.some(old => old.event_type === item.event_type && old.id === item.id))] : data.events);
+      setPagination(rawPagination);
       setLastLoaded(new Date().toISOString());
       return data;
     } catch (cause) {
-      setError(cause?.message || "Wallet activity trace failed.");
+      if (requestGeneration === requestGenerationRef.current && requestedWalletId === activeWalletIdRef.current) setError(cause?.message || "Wallet activity trace failed.");
       return null;
     } finally {
-      setLoading(false);
+      if (requestGeneration === requestGenerationRef.current && requestedWalletId === activeWalletIdRef.current) setLoading(false);
     }
-  }, [accessToken, apiBaseUrl]);
+  }, [accessToken, apiBaseUrl, activeWalletId]);
 
   useEffect(() => {
+    requestGenerationRef.current += 1;
     setEvents([]);
     setPagination({ limit: 100, offset: 0, total: 0, has_more: false, next_offset: null });
+    setLastLoaded(null);
     loadPage(0, false);
+    return () => { requestGenerationRef.current += 1; };
   }, [loadPage]);
 
   async function loadAllPages() {
