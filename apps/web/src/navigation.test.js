@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const appSource = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
 const appCssSource = readFileSync(new URL("./App.css", import.meta.url), "utf8");
 const featureSource = readFileSync(new URL("./FeaturePage.jsx", import.meta.url), "utf8");
+const activityTraceSource = readFileSync(new URL("./ActivityTrace.jsx", import.meta.url), "utf8");
 const walletVaultSource = readFileSync(new URL("./WalletVault.jsx", import.meta.url), "utf8");
 const walletAddressesSource = readFileSync(new URL("./wallet-addresses.js", import.meta.url), "utf8");
 const walletAddressBalanceSource = readFileSync(new URL("./wallet-address-balance.js", import.meta.url), "utf8");
@@ -419,6 +420,15 @@ test("Transactions reloads and clears prior-wallet rows when the active wallet c
   assert.match(featureSource, /\[active, accessToken, apiBaseUrl, activeWalletId\]/);
   assert.match(featureSource, /setHistoryTransactions\(\[\]\)/);
   assert.match(featureSource, /transaction history.*active wallet/i);
+});
+
+test("Activity Trace is bound to the active wallet and discards stale or malformed pages", () => {
+  assert.match(featureSource, /<ActivityTrace accessToken=\{accessToken\} apiBaseUrl=\{apiBaseUrl\} activeWalletId=\{activeWalletId\}/);
+  assert.match(activityTraceSource, /activeWalletIdRef\.current = String\(activeWalletId \|\| ""\)/);
+  assert.match(activityTraceSource, /requestedWalletId !== activeWalletIdRef\.current/);
+  assert.match(activityTraceSource, /requestGeneration !== requestGenerationRef\.current/);
+  assert.match(activityTraceSource, /invalid record list/);
+  assert.match(activityTraceSource, /inconsistent pagination metadata/);
 });
 
 test("Transactions rejects incomplete transaction arrays and inconsistent paging metadata", () => {
