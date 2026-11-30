@@ -138,8 +138,10 @@ SOLANA_DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG"
 SOLANA_MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"
 BALMZ_SOLANA_DEVNET_MINT = "HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF"
 BALMZ_SOLANA_DEVNET_DECIMALS = 9
+BALMZ_SOLANA_MAINNET_DECIMALS = 9
 BALMZ_SOLANA_MAINNET_MINT = os.getenv("WORLD_WALLET_BALMZ_SOLANA_MAINNET_MINT", "").strip()
 BALMZ_PRESALE_RECEIVING_ADDRESS = os.getenv("WORLD_WALLET_BALMZ_PRESALE_RECEIVING_ADDRESS", "").strip()
+BALMZ_SOLANA_MAINNET_HOLDING_ADDRESS = os.getenv("WORLD_WALLET_BALMZ_SOLANA_MAINNET_HOLDING_ADDRESS", "").strip()
 BALMZ_PRESALE_PRICE_USD = Decimal("7.00")
 BALMZ_PRESALE_INTENTS_ENABLED = os.getenv("WORLD_WALLET_BALMZ_PRESALE_INTENTS_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 BALMZ_PRESALE_SETTLEMENT_ENABLED = os.getenv("WORLD_WALLET_BALMZ_PRESALE_SETTLEMENT_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
@@ -2168,6 +2170,61 @@ def solana_spl_token_balance(owner_address: str, mint_address: str = BALMZ_SOLAN
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Solana Devnet returned malformed token-account data") from exc
     return float(Decimal(raw_total) / (Decimal(10) ** int(decimals)))
+
+
+
+def solana_mainnet_spl_token_balance(owner_address: str, mint_address: str, decimals: int = BALMZ_SOLANA_MAINNET_DECIMALS):
+    """Read finalized classic-SPL token balances from Solana Mainnet without signing."""
+    if not valid_solana_address(owner_address) or not valid_solana_address(mint_address):
+        raise ValueError("Invalid Solana Mainnet owner or mint address")
+    if int(decimals) != BALMZ_SOLANA_MAINNET_DECIMALS:
+        raise ValueError("Unexpected BALMZ Solana Mainnet decimals")
+
+    genesis_hash = require_solana_rpc_cluster(
+        SOLANA_MAINNET_RPC_URL, SOLANA_MAINNET_GENESIS_HASH, "Solana Mainnet"
+    )
+    response = rpc_call(
+        SOLANA_MAINNET_RPC_URL,
+        "getTokenAccountsByOwner",
+        [owner_address, {"mint": mint_address},
+         {"encoding": "jsonParsed", "commitment": "finalized"}],
+    )
+    if not isinstance(response, dict) or not isinstance(response.get("value"), list):
+        raise ValueError("Solana Mainnet returned an invalid token-account response")
+
+    raw_total = 0
+    account_count = 0
+    for item in response["value"]:
+        try:
+            account = item["account"]
+            if account.get("owner") != SOLANA_SPL_TOKEN_PROGRAM_ID:
+                raise ValueError("Solana token account program owner mismatch")
+            info = account["data"]["parsed"]["info"]
+            amount = info["tokenAmount"]
+            if info.get("mint") != mint_address or info.get("owner") != owner_address:
+                raise ValueError("Solana token account owner or mint mismatch")
+            if int(amount.get("decimals")) != int(decimals):
+                raise ValueError("Solana token account decimals mismatch")
+            raw_amount = amount.get("amount")
+            if not isinstance(raw_amount, str) or not raw_amount.isdigit():
+                raise ValueError("Solana token account returned an invalid raw amount")
+            raw_total += int(raw_amount)
+            account_count += 1
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Solana Mainnet returned malformed token-account data") from exc
+
+    return {
+        "network": "solana-mainnet",
+        "commitment": "finalized",
+        "genesis_hash": genesis_hash,
+        "owner_address": owner_address,
+        "mint_address": mint_address,
+        "decimals": int(decimals),
+        "raw_amount": str(raw_total),
+        "balance": format(Decimal(raw_total) / (Decimal(10) ** int(decimals)), "f"),
+        "token_account_count": account_count,
+        "verified": True,
+    }
 
 
 def evm_chain_id(url: str):
@@ -4302,7 +4359,7 @@ def wallet_balance_verification_snapshot(user: dict):
                     address_balance = _read_verified_solana_spl_balance(
                         address, mint, rpc_url=SOLANA_MAINNET_RPC_URL,
                         expected_genesis_hash=SOLANA_MAINNET_GENESIS_HASH,
-                        cluster_name="Solana Mainnet", decimals=BALMZ_SOLANA_DEVNET_DECIMALS,
+                        cluster_name="Solana Mainnet", decimals=BALMZ_SOLANA_MAINNET_DECIMALS,
                     )
                     total += address_balance
                     address_balances.append({
@@ -4316,7 +4373,7 @@ def wallet_balance_verification_snapshot(user: dict):
                 results.append({
                     "asset": symbol, "name": "BALMZ Token (Solana Mainnet)",
                     "network": "solana_mainnet", "network_label": network_config["solana_mainnet"]["label"],
-                    "contract_address": mint, "decimals": BALMZ_SOLANA_DEVNET_DECIMALS,
+                    "contract_address": mint, "decimals": BALMZ_SOLANA_MAINNET_DECIMALS,
                     "status": "verified_match" if matches is True else "verified_mismatch" if matches is False else "verified_no_ledger_row",
                     "verified": True, "chain_balance": float(total),
                     "reserved_balance": float(reserved),
@@ -5452,7 +5509,7 @@ def _verify_balmz_solana_mainnet_mint(mint_address: str | None) -> dict:
             and isinstance(info, dict)
             and account.get("executable") is False
             and info.get("isInitialized") is True
-            and info.get("decimals") == BALMZ_SOLANA_DEVNET_DECIMALS
+            and info.get("decimals") == BALMZ_SOLANA_MAINNET_DECIMALS
             and isinstance(info.get("supply"), str)
             and info["supply"].isdigit()
         )
@@ -5477,12 +5534,12 @@ def _verify_balmz_solana_mainnet_mint(mint_address: str | None) -> dict:
         if (
             isinstance(raw_amount, str)
             and raw_amount.isdigit()
-            and supply_info.get("decimals") == BALMZ_SOLANA_DEVNET_DECIMALS
+            and supply_info.get("decimals") == BALMZ_SOLANA_MAINNET_DECIMALS
             and raw_amount == parsed_raw_supply
         ):
-            observed = Decimal(raw_amount) / (Decimal(10) ** BALMZ_SOLANA_DEVNET_DECIMALS)
+            observed = Decimal(raw_amount) / (Decimal(10) ** BALMZ_SOLANA_MAINNET_DECIMALS)
             result["observed_supply"] = int(observed) if observed == observed.to_integral_value() else float(observed)
-            result["supply_matches_target"] = raw_amount == str(BALMZ_TARGET_SUPPLY * (10 ** BALMZ_SOLANA_DEVNET_DECIMALS))
+            result["supply_matches_target"] = raw_amount == str(BALMZ_TARGET_SUPPLY * (10 ** BALMZ_SOLANA_MAINNET_DECIMALS))
         else:
             result["warnings"].append("Solana Mainnet mint-account supply and token-supply RPC metadata are missing or inconsistent.")
 
@@ -6451,8 +6508,46 @@ def balmz_presale_status(user: dict = Depends(current_user)):
     receiver_status = _verify_balmz_presale_receiver(BALMZ_PRESALE_RECEIVING_ADDRESS)
     recipient_is_valid = receiver_status["address_format_valid"]
     mint_status = _verify_balmz_solana_mainnet_mint(configured_mint)
+
+    holding_address = (
+        BALMZ_SOLANA_MAINNET_HOLDING_ADDRESS
+        if valid_solana_address(BALMZ_SOLANA_MAINNET_HOLDING_ADDRESS)
+        else None
+    )
+    holding_wallet_status = {
+        "status": "unavailable",
+        "configured": bool(holding_address),
+        "address": holding_address,
+        "mint_address": configured_mint,
+        "balance": None,
+        "raw_amount": None,
+        "decimals": BALMZ_SOLANA_MAINNET_DECIMALS,
+        "commitment": "finalized",
+        "balance_verified": False,
+        "token_account_count": None,
+    }
+
+    if holding_address and configured_mint and mint_status.get("production_mint_verified"):
+        try:
+            observed_holding_balance = solana_mainnet_spl_token_balance(
+                holding_address,
+                configured_mint,
+                BALMZ_SOLANA_MAINNET_DECIMALS,
+            )
+            holding_wallet_status.update({
+                "status": "verified",
+                "balance": observed_holding_balance["balance"],
+                "raw_amount": observed_holding_balance["raw_amount"],
+                "token_account_count": observed_holding_balance["token_account_count"],
+                "genesis_hash": observed_holding_balance["genesis_hash"],
+                "balance_verified": True,
+            })
+        except Exception:
+            holding_wallet_status["status"] = "verification_failed"
+
     readiness = {
         "production_mint_verified": mint_status["production_mint_verified"],
+        "holding_wallet_balance_verified": holding_wallet_status["balance_verified"],
         "supply_matches_target": mint_status["supply_matches_target"],
         "mint_authority_revoked": mint_status["mint_authority_revoked"],
         "freeze_authority_revoked": mint_status["freeze_authority_revoked"],
@@ -6494,7 +6589,7 @@ def balmz_presale_status(user: dict = Depends(current_user)):
         "initial_presale_tranche_within_allocation": True,
         "remaining_solana_allocation_after_initial_tranche": BALMZ_SOLANA_MAINNET_ALLOCATION - BALMZ_SOLANA_INITIAL_PRESALE_TRANCHE,
         "global_max_supply": BALMZ_GLOBAL_MAX_SUPPLY,
-        "target_decimals": BALMZ_SOLANA_DEVNET_DECIMALS,
+        "target_decimals": BALMZ_SOLANA_MAINNET_DECIMALS,
         "launch_target": "1 BALMZ-SOL = 1 SOL",
         "launch_price_guaranteed": False,
         "payment_acceptance_enabled": bool(BALMZ_PRESALE_INTENTS_ENABLED and BALMZ_PRESALE_SETTLEMENT_ENABLED and BALMZ_PRESALE_RELEASE_APPROVED and BALMZ_PRESALE_TREASURY_OWNERSHIP_VERIFIED and BALMZ_PRESALE_REGRESSION_SUITE_VERIFIED and BALMZ_PRESALE_DELIVERY_ENABLED and readiness["production_mint_verified"] and readiness["supply_matches_target"] and readiness["mint_authority_revoked"] and readiness["freeze_authority_revoked"] and readiness["receiving_address_mainnet_verified"] and readiness["receiving_address_account_exists"] and readiness["receiving_address_system_account_verified"] and readiness["global_supply_and_independent_rpc_verified"]),
@@ -6511,6 +6606,7 @@ def balmz_presale_status(user: dict = Depends(current_user)):
         "presale_receiving_balance_sol": receiver_status["balance_sol"],
         "presale_receiving_address_has_positive_sol_balance": receiver_status["has_positive_sol_balance"],
         "observed_supply": mint_status["observed_supply"],
+        "holding_wallet": holding_wallet_status,
         "readiness": readiness,
         "warnings": list(dict.fromkeys(warnings)),
         "transaction_scope": {

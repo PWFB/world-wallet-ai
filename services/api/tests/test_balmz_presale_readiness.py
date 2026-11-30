@@ -153,6 +153,70 @@ class BalmzPresaleReadinessTests(unittest.TestCase):
         self.assertFalse(result["payment_acceptance_enabled"])
 
 
+    def test_holding_wallet_reports_finalized_mainnet_spl_balance(self):
+        def rpc_with_holding_balance(url, method, params):
+            if method == "getTokenAccountsByOwner":
+                return {
+                    "value": [{
+                        "account": {
+                            "owner": main.SOLANA_SPL_TOKEN_PROGRAM_ID,
+                            "data": {
+                                "parsed": {
+                                    "info": {
+                                        "mint": VALID_MINT,
+                                        "owner": VALID_RECEIVER,
+                                        "tokenAmount": {
+                                            "amount": "1234567890",
+                                            "decimals": 9,
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    }],
+                }
+            return mainnet_rpc(url, method, params)
+
+        with (
+            patch.object(main, "BALMZ_SOLANA_MAINNET_MINT", VALID_MINT),
+            patch.object(main, "BALMZ_PRESALE_RECEIVING_ADDRESS", VALID_RECEIVER),
+            patch.object(main, "BALMZ_SOLANA_MAINNET_HOLDING_ADDRESS", VALID_RECEIVER),
+            patch.object(main, "rpc_call", side_effect=rpc_with_holding_balance),
+        ):
+            result = main.balmz_presale_status({"id": "test-user"})
+
+        holding = result["holding_wallet"]
+        self.assertEqual(holding["status"], "verified")
+        self.assertTrue(holding["balance_verified"])
+        self.assertEqual(holding["balance"], "1.23456789")
+        self.assertEqual(holding["raw_amount"], "1234567890")
+        self.assertEqual(holding["token_account_count"], 1)
+        self.assertEqual(holding["commitment"], "finalized")
+        self.assertTrue(result["readiness"]["holding_wallet_balance_verified"])
+        self.assertFalse(result["payment_acceptance_enabled"])
+
+    def test_malformed_holding_wallet_rpc_data_fails_closed_without_changing_payment_gate(self):
+        def rpc_with_malformed_holding(url, method, params):
+            if method == "getTokenAccountsByOwner":
+                return {"value": [{"account": None}]}
+            return mainnet_rpc(url, method, params)
+
+        with (
+            patch.object(main, "BALMZ_SOLANA_MAINNET_MINT", VALID_MINT),
+            patch.object(main, "BALMZ_PRESALE_RECEIVING_ADDRESS", VALID_RECEIVER),
+            patch.object(main, "BALMZ_SOLANA_MAINNET_HOLDING_ADDRESS", VALID_RECEIVER),
+            patch.object(main, "rpc_call", side_effect=rpc_with_malformed_holding),
+        ):
+            result = main.balmz_presale_status({"id": "test-user"})
+
+        holding = result["holding_wallet"]
+        self.assertEqual(holding["status"], "verification_failed")
+        self.assertFalse(holding["balance_verified"])
+        self.assertIsNone(holding["balance"])
+        self.assertFalse(result["readiness"]["holding_wallet_balance_verified"])
+        self.assertFalse(result["payment_acceptance_enabled"])
+
+
     def test_receiver_with_zero_balance_is_not_marked_funded(self):
         def rpc_zero_balance(_url, method, params):
             if method == "getGenesisHash":
