@@ -47,17 +47,21 @@ test("prepares a signed Mainnet-only 10B BALMZ mint without broadcasting", async
   assert.equal(result.broadcasted, false);
   const transaction = Transaction.from(Buffer.from(result.signedTransactionBase64, "base64"));
   assert.equal(transaction.feePayer.toBase58(), authority.publicKey.toBase58());
-  assert.equal(transaction.instructions.length, 4);
+  assert.equal(transaction.instructions.length, 6);
   assert.equal(transaction.instructions[0].programId.toBase58(), "11111111111111111111111111111111");
   assert.equal(transaction.instructions[1].programId.toBase58(), SOLANA_CLASSIC_TOKEN_PROGRAM_ID);
   assert.equal(transaction.instructions[2].programId.toBase58(), SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID);
   assert.equal(transaction.instructions[3].programId.toBase58(), SOLANA_CLASSIC_TOKEN_PROGRAM_ID);
+  assert.equal(transaction.instructions[4].programId.toBase58(), SOLANA_CLASSIC_TOKEN_PROGRAM_ID);
+  assert.equal(transaction.instructions[5].programId.toBase58(), SOLANA_CLASSIC_TOKEN_PROGRAM_ID);
   assert.equal(transaction.instructions[1].data[0], 0); // InitializeMint
   assert.equal(transaction.instructions[1].data[1], 9);
   assert.equal(transaction.instructions[1].data[34], 1); // Retained freeze authority pending independent verification
   assert.equal(transaction.instructions[3].data[0], 0x0d); // MintToChecked
   assert.equal(new DataView(transaction.instructions[3].data.buffer, transaction.instructions[3].data.byteOffset).getBigUint64(1, true), BALMZ_SOLANA_MAINNET_SUPPLY_BASE_UNITS);
   assert.equal(transaction.instructions[3].data[9], 9);
+  assert.deepEqual(Array.from(transaction.instructions[4].data), [6, 0, 0]); // Revoke MintTokens authority
+  assert.deepEqual(Array.from(transaction.instructions[5].data), [6, 1, 0]); // Revoke FreezeAccount authority
   assert.equal(transaction.verifySignatures(), true);
 });
 
