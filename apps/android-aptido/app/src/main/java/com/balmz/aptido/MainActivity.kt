@@ -278,6 +278,7 @@ private fun AptidoApp(
     var pendingRecoveryPhrase by remember { mutableStateOf("") }
     var pendingRecoveryWalletId by remember { mutableStateOf("") }
     var pendingRecoveryAddresses by remember { mutableStateOf<List<SelfCustodyAddress>>(emptyList()) }
+    var pendingRecoveryAddressLabel by remember { mutableStateOf("primary") }
     var externalWalletAccounts by remember { mutableStateOf<List<ExternalWalletAccount>>(emptyList()) }
     var externalWalletProofs by remember { mutableStateOf<List<PendingExternalWalletProof>>(emptyList()) }
     var externalWalletNotice by remember { mutableStateOf("") }
@@ -603,6 +604,7 @@ private fun AptidoApp(
     }
 
     suspend fun createSelfCustodyWalletProfile(name: String, recoveryPhrase: String? = null) {
+        val isBalmzDedicatedWallet = name.trim().equals("BALMZ Dedicated Wallet", ignoreCase = true)
         require(name.isNotBlank()) { "Enter a name for this wallet." }
         walletDirectoryMessage = if (recoveryPhrase.isNullOrBlank()) {
             "Generating a new self-custody wallet securely on this device…"
@@ -640,7 +642,10 @@ private fun AptidoApp(
 
         pendingRecoveryWalletId = walletId
         pendingRecoveryPhrase = generated.mnemonic
-        pendingRecoveryAddresses = generated.addresses
+        pendingRecoveryAddressLabel = if (isBalmzDedicatedWallet) "BALMZ receiving" else "primary"
+        pendingRecoveryAddresses = if (isBalmzDedicatedWallet) {
+            generated.addresses.filter { it.network in setOf("ethereum", "bnb", "solana_mainnet") }
+        } else generated.addresses
         refreshWallet(pinToken)
         walletDirectoryMessage =
             "A self-custody wallet was generated on this device. Back up its recovery phrase before its public addresses are attached."
@@ -954,7 +959,7 @@ private fun AptidoApp(
                                 JSONObject()
                                     .put("network", entry.network)
                                     .put("address", entry.address)
-                                    .put("label", "primary"),
+                                    .put("label", pendingRecoveryAddressLabel),
                                 pinToken
                             )
                         }
@@ -963,6 +968,7 @@ private fun AptidoApp(
                         pendingRecoveryPhrase = ""
                         pendingRecoveryWalletId = ""
                         pendingRecoveryAddresses = emptyList()
+                        pendingRecoveryAddressLabel = "primary"
                         refreshWalletDirectory(pinToken)
                     } catch (error: Exception) {
                         walletDirectoryMessage =
@@ -976,6 +982,7 @@ private fun AptidoApp(
                 pendingRecoveryPhrase = ""
                 pendingRecoveryWalletId = ""
                 pendingRecoveryAddresses = emptyList()
+                pendingRecoveryAddressLabel = "primary"
             },
             onShowWalletRecoveryPhrase = { walletId -> showWalletRecoveryPhrase(walletId) },
             onRestoreWallet = { name, phrase ->
@@ -1829,6 +1836,17 @@ private fun WalletsPanel(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = PanelLight, contentColor = Paper)
         ) { Text("Generate self-custody wallet") }
+        Text(
+            "Create a separate BALMZ receiving wallet. It generates a new recovery phrase on this device and attaches dedicated Ethereum, BNB Chain and Solana Mainnet addresses after you acknowledge the backup. These addresses are separate from your existing wallet; Ethereum and BNB use the same EVM address on their respective chains.",
+            color = Muted,
+            fontSize = 10.sp
+        )
+        OutlinedButton(
+            onClick = { onCreateWalletProfile("BALMZ Dedicated Wallet") },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Orange)
+        ) { Text("Create BALMZ dedicated receiving wallet") }
 
         Divider(color = PanelLight)
         Text("Restore from a recovery phrase", color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -1984,6 +2002,7 @@ private fun DownloadsPanel() {
 private fun HomePanel(
     wallet: JSONObject,
     verifiedAssets: List<AssetLine>,
+    addresses: List<WalletAddressLine>,
     balanceMessage: String,
     balanceBusy: Boolean,
     onRefreshBalances: () -> Unit,
