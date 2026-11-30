@@ -1,0 +1,50 @@
+name: World Wallet Web Build
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/world-wallet-web-build.yml"
+  push:
+    branches: [feat/rebuild-world-wallet-login]
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/world-wallet-web-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Verify Node.js and npm versions
+        run: |
+          node --version
+          npm --version
+      - name: Install dependencies
+        run: npm ci
+      - name: Production build
+        run: npm run build
+      - name: Run frontend test suites
+        run: |
+          npm run test:network-selection
+          npm run test:wallet-safety
+          npm run test:navigation
+          npm run test:wallet-backups
+          npm run test:wallet-signatures
+          npm run test:token-amount
+          npm run test:solana-delivery
