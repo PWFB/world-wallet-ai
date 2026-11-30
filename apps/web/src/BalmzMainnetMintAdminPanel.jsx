@@ -130,7 +130,7 @@ export default function BalmzMainnetMintAdminPanel({ accessToken, apiBaseUrl }) 
       <div className="tool-row"><div><b>Transaction state</b><small>Signed locally · not broadcast · no Mainnet mint deployment has occurred</small></div></div>
       <button type="button" className="secondary" onClick={copySignedTransaction}>Copy signed transaction bytes</button>
       <textarea readOnly rows={4} value={signedMint.signedTransactionBase64} aria-label="Signed transaction base64" />
-      <p className="security-note">The mint keypair is ephemeral in this browser session. Preserve the signed transaction and any required mint-account signer material securely; this helper intentionally does not export secret keys. The transaction expires after its blockhash window and must be freshly prepared if it expires.</p>
+      <p className="security-note">The mint keypair secret is never exported. The fully signed transaction already contains the required mint-account signature; treat its bytes as sensitive until expiry. The transaction expires after its blockhash window and must be freshly prepared if it expires.</p>
     </div>}
     <label className="security-note" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
       <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
