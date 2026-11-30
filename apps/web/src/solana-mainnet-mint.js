@@ -73,18 +73,6 @@ function createAssociatedTokenAccountInstruction(payer, ata, owner, mint, tokenP
 }
 
 
-function revokeMintAuthorityInstruction(mint, authority, authorityType, tokenProgram) {
-  // SPL Token SetAuthority: None option permanently revokes the selected authority.
-  return new TransactionInstruction({
-    programId: tokenProgram,
-    keys: [
-      { pubkey: mint, isSigner: false, isWritable: true },
-      { pubkey: authority, isSigner: true, isWritable: false },
-    ],
-    data: new Uint8Array([6, authorityType, 0, 0, 0, 0]),
-  });
-}
-
 function mintToCheckedInstruction(mint, destination, authority, tokenProgram) {
   const amount = encodeU64LE(BALMZ_SOLANA_MAINNET_SUPPLY_BASE_UNITS);
   const data = new Uint8Array(10);
@@ -151,8 +139,6 @@ export async function prepareSolanaMainnetBalmzMint({
     initializeMintInstruction(mint, authority, tokenProgram),
     createAssociatedTokenAccountInstruction(authority, distributionAta, distributionOwner, mint, tokenProgram, associatedProgram),
     mintToCheckedInstruction(mint, distributionAta, authority, tokenProgram),
-    revokeMintAuthorityInstruction(mint, authority, 0, tokenProgram),
-    revokeMintAuthorityInstruction(mint, authority, 1, tokenProgram),
   );
 
   transaction.partialSign(mintKeypair);
