@@ -1986,7 +1986,6 @@ private fun HomePanel(
     onNavigate: (String) -> Unit
 ) {
     val walletObject = wallet.optJSONObject("wallet") ?: JSONObject()
-    val assets = wallet.optJSONArray("assets") ?: JSONArray()
     val walletNumber = walletObject.optString("wallet_number").ifBlank { "Not assigned" }
     val user = wallet.optJSONObject("user") ?: JSONObject()
     val displayName = user.optString("name").ifBlank { "Welcome" }
@@ -2010,19 +2009,12 @@ private fun HomePanel(
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().clickable { onNavigate("Wallets") }) {
-                Text("Wallet assets", color = Paper, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text(assets.length().toString() + " records", color = Muted, fontSize = 11.sp)
+                Text("On-chain wallet balances", color = Paper, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(verifiedAssets.count { it.verified }.toString() + " verified", color = Muted, fontSize = 11.sp)
             }
         }
-        if (assets.length() == 0) {
-            item { InfoCard("No wallet asset records were returned. No balance has been assumed or generated.", onClick = { onNavigate("Wallets") }) }
-        } else {
-            items((0 until assets.length()).mapNotNull { assets.optJSONObject(it) }) { asset ->
-                val symbol = asset.optString("symbol", "Asset")
-                val amount = if (asset.isNull("available_balance")) "Unavailable" else asset.opt("available_balance").toString()
-                val network = asset.optString("network_label", "Network not classified")
-                AssetCard(symbol, network, amount, verified = false, onClick = { onNavigate("Wallets") })
-            }
+        if (verifiedAssets.isEmpty()) {
+            item { InfoCard("No on-chain balance checks are available yet. Select Verify live balances below. Ledger entries are not displayed as confirmed funds.", onClick = { onNavigate("Wallets") }) }
         }
         item {
             Column(modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp))
@@ -2073,7 +2065,7 @@ private fun AssetCard(
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(amount, color = Paper, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Text(if (verified) "Network verified" else "Ledger record", color = if (verified) Green else Muted, fontSize = 10.sp)
+            Text(if (verified) "Network verified" else "Not verified", color = if (verified) Green else Muted, fontSize = 10.sp)
         }
     }
 }
