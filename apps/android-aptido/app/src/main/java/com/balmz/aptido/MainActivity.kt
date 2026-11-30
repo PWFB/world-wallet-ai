@@ -2002,6 +2002,7 @@ private fun DownloadsPanel() {
 private fun HomePanel(
     wallet: JSONObject,
     verifiedAssets: List<AssetLine>,
+    addresses: List<WalletAddressLine>,
     balanceMessage: String,
     balanceBusy: Boolean,
     onRefreshBalances: () -> Unit,
