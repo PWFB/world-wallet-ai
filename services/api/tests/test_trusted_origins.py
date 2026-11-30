@@ -1,6 +1,6 @@
 import unittest
 
-from services.api.main import DEFAULT_TRUSTED_ORIGINS, _build_trusted_origins
+from main import DEFAULT_TRUSTED_ORIGINS, _build_trusted_origins
 
 
 class TrustedOriginTests(unittest.TestCase):
