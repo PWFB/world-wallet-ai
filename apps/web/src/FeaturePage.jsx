@@ -2654,7 +2654,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     const solUsd = Number(marketPrices?.SOL?.usd);
     const hasSolQuote = Number.isFinite(solUsd) && solUsd > 0;
     const presaleReadiness = presaleStatus?.readiness || {};
-    const presalePriceUsd = Number(presaleStatus?.presale_price_usd ?? 7);
+    const presalePriceUsd = Number(presaleStatus?.presale_price_usd ?? 12);
     const receiverBalanceSol = presaleStatus?.presale_receiving_balance_sol;
     const receiverBalanceLabel = receiverBalanceSol === null || receiverBalanceSol === undefined
       ? "Unavailable"
@@ -2681,9 +2681,9 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
               <img src={BALMZ_LOGO_URL} alt="BALMZ token logo" onError={event => { event.currentTarget.style.display = "none"; }} />
               <div><span className="feature-kicker">WORLD WALLET AI TOKEN</span><h2>BALMZ-SOL</h2><p>Solana Mainnet · production token not yet verified</p></div>
             </div>
-            <p className="presale-description">Founder-defined plan: a $7 USD presale price, with a separate launch target of 1 BALMZ-SOL = 1 SOL. No sale is open and this page does not request or submit payments.</p>
+            <p className="presale-description">Founder-defined plan: a $12 USD presale price, with a separate launch target of 1 BALMZ-SOL = 1 SOL. No sale is open and this page does not request or submit payments.</p>
             <div className="presale-price-grid">
-              <div className="presale-price-card"><span>PLANNED PRESALE PRICE</span><strong>$7.00</strong><small>Per BALMZ-SOL token · USD reference</small></div>
+              <div className="presale-price-card"><span>PLANNED PRESALE PRICE</span><strong>$12.00</strong><small>Per BALMZ-SOL token · USD reference</small></div>
               <div className="presale-price-card"><span>LAUNCH PRICE TARGET</span><strong>1 : 1 SOL</strong><small>Target only; market price is not guaranteed</small></div>
             </div>
           </div>
@@ -2691,13 +2691,13 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
 
         <aside className="presale-order-card" aria-label="Presale estimate only">
           <div className="presale-order-top"><span>ESTIMATE PRESALE ALLOCATION</span><span className="presale-order-badge">NOT LIVE</span></div>
-          <div className="presale-order-rate">$7.00 <small>/ BALMZ-SOL</small></div>
+          <div className="presale-order-rate">$12.00 <small>/ BALMZ-SOL</small></div>
           <label className="presale-estimate-label" htmlFor="presale-budget-usd">Contribution estimate (USD)
             <div className="presale-estimate-input"><span>$</span><input id="presale-budget-usd" type="number" min={presalePriceUsd} step="1" inputMode="decimal" value={presaleBudgetUsd} onChange={event => setPresaleBudgetUsd(event.target.value)} aria-describedby="presale-estimate-note" /></div>
           </label>
           <div className="presale-estimate-result"><span>Estimated token amount</span><strong>{formatTokenCount(estimatedTokenCount)}</strong></div>
           <div className="presale-estimate-result presale-estimate-sol-result"><span>Indicative SOL equivalent</span><strong>{formatSolAmount(estimatedSolAmount)}</strong></div>
-          {!validBudget && <p className="presale-estimate-validation" role="status">Enter at least $7 to view a non-binding estimate.</p>}
+          {!validBudget && <p className="presale-estimate-validation" role="status">Enter at least $12 to view a non-binding estimate.</p>}
           {!hasSolQuote && <p className="presale-estimate-validation" role="status">SOL equivalent is unavailable until a verified SOL/USD market quote is returned.</p>}
           <button className="primary presale-disabled-cta" type="button" disabled aria-disabled="true">Presale not open</button>
           <p className="presale-order-note" id="presale-estimate-note">Planning estimate only. The SOL equivalent can change with the market and excludes network fees or slippage. No wallet is connected, no transaction is created, and payment acceptance remains disabled.</p>
