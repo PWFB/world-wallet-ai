@@ -682,7 +682,7 @@ function App() {
     setPinConfirm("");
     setPinRecoveryCode("");
     setPinError("");
-    setActive("Dashboard");
+    // Do not reset the current/remembered wallet page during PIN enrollment.
     setShowLogin(false);
     setAuthRestoring(false);
   }
@@ -696,7 +696,9 @@ function App() {
     catch { setPinError("Secure session storage is unavailable on this device."); return; }
     if (pendingPinUser) setUser(pendingPinUser);
     setAccessToken(pinSessionToken);
-    setActive("Dashboard");
+    // Keep the account's last selected page. The per-account page restore
+    // effect owns initial navigation after authentication; PIN unlock must
+    // not force every refresh back to Dashboard.
     setPinGateOpen(false);
     setPendingPinToken("");
     setPendingPinUser(null);
@@ -1047,7 +1049,18 @@ function App() {
       // falling back to the public landing page. The device-cookie path above
       // can complete without waiting for Neon Auth.
       if (sessionState.isPending && !socialReturn) {
-        if (!cancelled) setAuthRestoring(true);
+        if (!cancelled) {
+          setAuthRestoring(true);
+          // A stalled Neon SDK restore must never leave the app on the
+          // splash screen forever. The HttpOnly device-cookie/PIN path above
+          // remains preferred; this is a bounded fallback to normal sign-in.
+          window.setTimeout(() => {
+            if (cancelled) return;
+            setAuthRestoring(false);
+            setShowLogin(true);
+            setLoginError("Your secure session could not be restored. Please sign in again; your saved wallet page will be kept.");
+          }, 12000);
+        }
         return;
       }
 
