@@ -1193,9 +1193,14 @@ function App() {
               } catch {
                 // Existing verified prices and balances remain visible if quotes fail.
               }
+            } else if (!liveResponse.ok) {
+              // Allow the next scheduled or manual refresh to retry a failed sync.
+              chainRefreshTokenRef.current = "";
             }
           } catch {
-            // Keep the last confirmed snapshot when any RPC is temporarily unavailable.
+            // A transient RPC/API failure must not permanently suppress retries
+            // for the remainder of this authenticated session.
+            chainRefreshTokenRef.current = "";
           }
         }
       } catch (error) {
