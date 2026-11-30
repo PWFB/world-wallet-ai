@@ -1703,10 +1703,7 @@ function App() {
       if (startY == null || !isAtTop(event.target) || !event.changedTouches?.length) return;
       const distance = event.changedTouches[0].clientY - startY;
       if (distance < 90 || syncBusy || !accessToken) return;
-      void (async () => {
-        await syncWallet();
-        await refreshSelectedNetworkBalance(true);
-      })();
+      void syncWallet();
     };
     window.addEventListener("touchstart", onTouchStart, { passive: true });
     window.addEventListener("touchend", onTouchEnd, { passive: true });
