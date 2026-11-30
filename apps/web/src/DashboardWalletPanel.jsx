@@ -26,7 +26,6 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, accountU
     const cached = readCachedDashboardWallets(accountUserId);
     return String(cached.find(item => item.active)?.id || cached[0]?.id || "");
   });
-  const [walletListLoaded, setWalletListLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -55,7 +54,6 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, accountU
     if (!accessToken) {
       setWallets([]);
       setActiveWalletId("");
-      setWalletListLoaded(false);
       return;
     }
     setLoading(true);
@@ -73,7 +71,6 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, accountU
       setWallets(nextWallets);
       const serverActiveId = data.active_wallet_id || nextWallets.find(item => item.active)?.id || "";
       setActiveWalletId(String(serverActiveId || ""));
-      setWalletListLoaded(true);
       if (accountUserId) {
         try {
           localStorage.setItem("world_wallet_dashboard_wallets_v1:" + accountUserId, JSON.stringify(nextWallets.map(item => ({
@@ -93,7 +90,6 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, accountU
   }, [accessToken, apiBaseUrl, authHeaders, accountUserId]);
 
   useEffect(() => {
-    setWalletListLoaded(false);
     const cached = readCachedDashboardWallets(accountUserId);
     setWallets(cached);
     setActiveWalletId(String(cached.find(item => item.active)?.id || cached[0]?.id || ""));
