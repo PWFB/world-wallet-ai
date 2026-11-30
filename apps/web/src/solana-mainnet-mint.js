@@ -81,7 +81,7 @@ function revokeMintAuthorityInstruction(mint, authority, authorityType, tokenPro
       { pubkey: mint, isSigner: false, isWritable: true },
       { pubkey: authority, isSigner: true, isWritable: false },
     ],
-    data: new Uint8Array([6, authorityType, 0]),
+    data: new Uint8Array([6, authorityType, 0, 0, 0, 0]),
   });
 }
 

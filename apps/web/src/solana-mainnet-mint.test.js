@@ -60,8 +60,10 @@ test("prepares a signed Mainnet-only 10B BALMZ mint without broadcasting", async
   assert.equal(transaction.instructions[3].data[0], 0x0d); // MintToChecked
   assert.equal(new DataView(transaction.instructions[3].data.buffer, transaction.instructions[3].data.byteOffset).getBigUint64(1, true), BALMZ_SOLANA_MAINNET_SUPPLY_BASE_UNITS);
   assert.equal(transaction.instructions[3].data[9], 9);
-  assert.deepEqual(Array.from(transaction.instructions[4].data), [6, 0, 0]); // Revoke MintTokens authority
-  assert.deepEqual(Array.from(transaction.instructions[5].data), [6, 1, 0]); // Revoke FreezeAccount authority
+  assert.deepEqual(Array.from(transaction.instructions[4].data), [6, 0, 0, 0, 0, 0]); // SetAuthority(MintTokens, None)
+  assert.deepEqual(Array.from(transaction.instructions[5].data), [6, 1, 0, 0, 0, 0]); // SetAuthority(FreezeAccount, None)
+  assert.equal(transaction.instructions[4].data.length, 6);
+  assert.equal(transaction.instructions[5].data.length, 6);
   assert.equal(transaction.verifySignatures(), true);
 });
 
