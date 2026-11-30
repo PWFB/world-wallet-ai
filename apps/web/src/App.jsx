@@ -367,6 +367,18 @@ function App() {
       const bnbMainnetContract = records.find(t => t.network === "bnb" && t.contract_address && t.status === "active");
       const sepoliaContract = records.find(t => t.network === "sepolia" && t.contract_address && t.status === "active");
       const solanaMainnetContract = records.find(t => t.network === "solana_mainnet" && t.contract_address && t.status === "active");
+      const expectedAddressNetwork = ({
+        "BALMZ": "ethereum",
+        "BALMZ-BNB": "bnb",
+        "BALMZ-SOL": "solana_mainnet",
+        "BALMZ-SEP": "sepolia",
+        "BALMZ-SOL-DEVNET": "solana_devnet",
+        "USDT": "ethereum",
+        "USDT-BNB": "bnb",
+      })[coin.symbol];
+      const publicAddressRecord = expectedAddressNetwork
+        ? records.find(t => t.network === expectedAddressNetwork && t.contract_address && t.status === "active")
+        : records.find(t => t.contract_address && t.status === "active");
       const quote = marketPrices[coin.symbol] || {};
       return {
         ...coin,
@@ -380,6 +392,8 @@ function App() {
                 ? (solanaMainnetContract ? "Solana Mainnet • mint verified" : "Solana Mainnet • mint pending verification")
                 : coin.status,
         registry: liveRecord || mainnetContract || bnbMainnetContract || sepoliaContract || solanaMainnetContract || records[0] || null,
+        public_address: publicAddressRecord?.contract_address || null,
+        public_address_network: publicAddressRecord?.network || expectedAddressNetwork || null,
         connected: Boolean(liveRecord),
         price_usd: quote.usd == null ? null : Number(quote.usd),
         price_24h_change: quote.usd_24h_change == null ? null : Number(quote.usd_24h_change),
@@ -396,6 +410,8 @@ function App() {
         icon: asset.symbol.startsWith("BALMZ") ? "B" : "•",
         status: asset.network_label || asset.network || "Network not classified",
         registry: null,
+        public_address: null,
+        public_address_network: null,
         connected: Boolean(asset.network),
         price_usd: asset.price_usd == null ? null : Number(asset.price_usd),
         price_24h_change: null,
@@ -2548,6 +2564,14 @@ function App() {
               </div>
               <p className="coin-detail-note">This is token identity metadata, not a market listing or price. Devnet BALMZ remains a test token; no Mainnet supply or balance is implied.</p>
             </article>}
+            <article className="panel coin-public-address-panel">
+              <div className="panel-head"><div><h2>Public contract / mint address</h2><span>Token identity on its blockchain · not your personal receiving address</span></div><span className="coin-trading-status">{coin?.public_address ? "Verified registry entry" : "Not verified"}</span></div>
+              {coin?.public_address
+                ? <div className="coin-public-address-value"><small>{coin.public_address_network || coin.status}</small><code>{coin.public_address}</code></div>
+                : ["BTC","ETH","BNB","SOL","XRP","ADA","LTC","DOGE"].includes(selectedCoin)
+                  ? <p className="coin-detail-note">{selectedCoin} is a native blockchain asset, so it does not have a token contract or mint address. Its network is {coin?.status || "not configured"}.</p>
+                  : <p className="coin-detail-note">{selectedCoin === "BALMZ-SOL" ? "Dedicated Solana Mainnet mint is pending independent verification. The Devnet test mint is intentionally not shown as a Mainnet address." : "No active contract or mint address is verified for this asset on its intended network. No placeholder address is displayed."}</p>}
+            </article>
             <div className="coin-action-grid">
               <button onClick={() => { setActive("Receive"); setSelectedCoin(null); }}>Receive</button>
               <button onClick={() => { setActive("Send"); setSelectedCoin(null); }}>Send</button>
@@ -2775,7 +2799,7 @@ function App() {
                         || (balanceVerificationBusy ? "Balance verification in progress" : "Balance unavailable · no verified chain result");
                     return <button type="button" className="asset-row asset-row-button" key={c.symbol} onClick={() => setSelectedCoin(c.symbol)}>
                       <AssetIcon symbol={c.symbol} fallback={c.icon || "•"} logoUrl={c.registry?.logo_url} />
-                      <div className="asset-name"><b>{c.symbol}</b><small>{c.name} • {verified?.network_label || c.status || liveStatus}</small></div>
+                      <div className="asset-name"><b>{c.symbol}</b><small>{c.name} • {verified?.network_label || c.status || liveStatus}</small><small className="asset-public-address">{c.public_address ? "Contract/mint: " + c.public_address.slice(0, 8) + "…" + c.public_address.slice(-6) : ["BTC","ETH","BNB","SOL","XRP","ADA","LTC","DOGE"].includes(c.symbol) ? "Native asset · no contract address" : c.symbol === "BALMZ-SOL" ? "Mainnet mint pending verification" : "Contract/mint address not verified"}</small></div>
                       <div className="asset-balance"><b>{balanceKnown ? number(balance) + " " + c.symbol : "Unavailable"}</b><small>{balanceKnown ? (hasMarketPrice ? `Verified price: ${money(price)}/coin • Value: ${money(value)}` : "Chain-verified quantity · USD valuation unavailable") : liveStatus}</small></div>
                       <small className="asset-network">{verified?.status || c.status}</small>
                     </button>;
