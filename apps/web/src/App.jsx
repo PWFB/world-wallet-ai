@@ -952,6 +952,7 @@ function App() {
 
       if (persistedToken.startsWith("wwpin_")) {
         let pinSessionResponse = null;
+        let pinSessionData = {};
         const pinSessionController = new AbortController();
         const pinSessionTimeout = window.setTimeout(() => pinSessionController.abort(), 7000);
         try {
@@ -960,25 +961,13 @@ function App() {
             cache: "no-store",
             signal: pinSessionController.signal,
           });
-          const data = await pinSessionResponse.json().catch(() => ({}));
-          if (pinSessionResponse.ok && data.active) {
+          pinSessionData = await pinSessionResponse.json().catch(() => ({}));
+          if (pinSessionResponse.ok && pinSessionData.active) {
             if (!cancelled) {
               setAccessToken(persistedToken);
-              if (data.user) setUser(data.user);
+              if (pinSessionData.user) setUser(pinSessionData.user);
               setShowLogin(false);
               setAuthRestoring(false);
-            }
-            return;
-          }
-          // Only an explicit authentication rejection (or a successful response
-          // that says the session is inactive) proves this PIN token is invalid.
-          if (!pinSessionResponse.ok && pinSessionResponse.status !== 401 && pinSessionResponse.status !== 403) {
-            if (!cancelled) {
-              setAuthRestoring(false);
-              if (accessToken !== persistedToken) {
-                setShowLogin(true);
-                setLoginError("The wallet service could not verify your saved PIN session. Your session has been kept; please retry shortly.");
-              }
             }
             return;
           }
@@ -988,25 +977,15 @@ function App() {
         } finally {
           window.clearTimeout(pinSessionTimeout);
         }
-        if (pinSessionResponse && !pinSessionResponse.ok &&
-            pinSessionResponse.status !== 401 && pinSessionResponse.status !== 403) {
-          // A server-side failure must not erase a still-persisted PIN session.
-          pinSessionResponse = null;
-        }
-        if (!pinSessionResponse) {
-          // Continue below: the device cookie can still restore the PIN gate.
-        } else if (pinSessionResponse.ok) {
-          // A successful but inactive response is an explicit rejection.
-          const sessionData = await pinSessionResponse.clone().json().catch(() => ({}));
-          if (sessionData.active) return;
-          try { localStorage.removeItem(TOKEN_KEY); } catch {}
-          persistedToken = "";
-        } else {
+
+        // Clear the saved token only after an explicit authentication rejection.
+        // Network errors, timeouts, and 5xx responses must preserve the session.
+        if (pinSessionResponse &&
+            (pinSessionResponse.status === 401 || pinSessionResponse.status === 403 ||
+             (pinSessionResponse.ok && pinSessionData.active === false))) {
           try { localStorage.removeItem(TOKEN_KEY); } catch {}
           persistedToken = "";
         }
-        /* session validation handled above */
-        persistedToken = "";
       }
 
       if (persistedToken && isUsableNeonAccessToken(persistedToken)) {
