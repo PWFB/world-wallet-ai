@@ -1,0 +1,26 @@
+import unittest
+
+from services.api.main import DEFAULT_TRUSTED_ORIGINS, _build_trusted_origins
+
+
+class TrustedOriginTests(unittest.TestCase):
+    def test_production_and_native_webview_origins_are_explicitly_allowed(self):
+        origins = _build_trusted_origins("")
+        self.assertIn("https://world-wallet-ai-frontend.onrender.com", origins)
+        self.assertIn("capacitor://localhost", origins)
+        self.assertIn("ionic://localhost", origins)
+        self.assertIn("https://localhost", origins)
+        self.assertIn("http://localhost", origins)
+
+    def test_custom_allowlist_keeps_production_origin_without_wildcards(self):
+        origins = _build_trusted_origins("https://example.test")
+        self.assertIn("https://example.test", origins)
+        self.assertIn("https://world-wallet-ai-frontend.onrender.com", origins)
+        self.assertNotIn("*", origins)
+
+    def test_default_origins_do_not_use_wildcards(self):
+        self.assertNotIn("*", DEFAULT_TRUSTED_ORIGINS)
+
+
+if __name__ == "__main__":
+    unittest.main()
