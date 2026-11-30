@@ -89,7 +89,7 @@ export default function BalmzMainnetMintAdminPanel({ accessToken, apiBaseUrl }) 
         recentBlockhash: latestBlockhash.blockhash,
         provider,
       });
-      setSignedMint({ mintAddress: result.mintAddress, distributionTokenAccount: result.distributionTokenAccount, rentExemptLamports, lastValidBlockHeight: latestBlockhash.lastValidBlockHeight });
+      setSignedMint({ mintAddress: result.mintAddress, distributionTokenAccount: result.distributionTokenAccount, signedTransactionBase64: result.signedTransactionBase64, rentExemptLamports, lastValidBlockHeight: latestBlockhash.lastValidBlockHeight });
       setNotice("Wallet signature captured locally. Status: SIGNED — NOT BROADCAST. The mint does not yet exist on Mainnet.");
     } catch (cause) {
       setError(cause.message || "Mint transaction preparation or wallet signing failed.");
