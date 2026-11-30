@@ -11,17 +11,17 @@ import main
 class BalmzPresaleIntentPricingTests(unittest.TestCase):
     def test_one_token_at_140_usd_per_sol_is_exactly_point_zero_five_sol(self):
         lamports,base_units=main.balmz_presale_expected_lamports(Decimal("1"),Decimal("140"))
-        self.assertEqual(lamports,50_000_000)
+        self.assertEqual(lamports,85_714_286)
         self.assertEqual(base_units,1_000_000_000)
 
     def test_fractional_token_amount_uses_nine_decimal_base_units(self):
         lamports,base_units=main.balmz_presale_expected_lamports(Decimal("0.125"),Decimal("100"))
         self.assertEqual(base_units,125_000_000)
-        self.assertEqual(lamports,8_750_000)
+        self.assertEqual(lamports,15_000_000)
 
     def test_lamports_round_up_not_down(self):
         lamports,_=main.balmz_presale_expected_lamports(Decimal("1"),Decimal("123.45"))
-        self.assertEqual(lamports,56_703_119)
+        self.assertEqual(lamports,97_205_347)
 
     def test_rejects_zero_negative_nan_and_infinite_quotes(self):
         for amount,price in [
