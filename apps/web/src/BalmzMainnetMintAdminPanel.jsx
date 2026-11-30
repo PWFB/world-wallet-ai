@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { getNeonAccessToken } from "./auth-client.js";
+import { isUsableNeonAccessToken } from "./neon-token.js";
 import { Connection } from "@solana/web3.js";
 import {
   BALMZ_SOLANA_MAINNET_SUPPLY,
@@ -8,6 +10,14 @@ import {
 
 const EXPECTED_AUTHORITY = "7FNyayYwgfrGb3mCsRttuJUkFQgsgDtrYBhhddKS6iVN";
 const MAINNET_RPC = "https://api.mainnet-beta.solana.com";
+
+async function adminAuthHeaders(accessToken) {
+  if (String(accessToken || "").startsWith("wwpin_")) return { Authorization: "Bearer " + accessToken };
+  const freshToken = await getNeonAccessToken({ forceRefresh: true });
+  const token = freshToken || (isUsableNeonAccessToken(accessToken) ? accessToken : "");
+  if (!token) throw new Error("Your administrator session has expired. Sign in again.");
+  return { Authorization: "Bearer " + token };
+}
 
 function phantomProvider() {
   return window.phantom?.solana?.isPhantom ? window.phantom.solana
@@ -29,7 +39,7 @@ export default function BalmzMainnetMintAdminPanel({ accessToken, apiBaseUrl }) 
     try {
       const response = await fetch(apiBaseUrl + "/api/v1/admin/balmz/presale/deliveries?state=active", {
         cache: "no-store",
-        headers: { Authorization: "Bearer " + accessToken },
+        headers: await adminAuthHeaders(accessToken),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Administrator authorization is required.");
