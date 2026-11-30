@@ -198,6 +198,13 @@ DEFAULT_TRUSTED_ORIGINS = [
     "https://world-wallet-ai-frontend.onrender.com",
     "http://localhost:5173",
     "http://localhost:4173",
+    # Capacitor/native WebViews use an explicit local origin. Keep these
+    # exact origins (never a wildcard) so authenticated wallet API requests
+    # can pass the browser preflight before the GET reaches FastAPI.
+    "capacitor://localhost",
+    "ionic://localhost",
+    "https://localhost",
+    "http://localhost",
 ]
 
 
