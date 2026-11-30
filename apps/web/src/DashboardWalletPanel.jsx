@@ -1,11 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import "./DashboardWalletPanel.css";
 
-export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWalletSwitched }) {
-  // Wallet lists are loaded from the authenticated server session. Do not seed
-  // this component from a browser-global cache that could belong to another account.
-  const [wallets, setWallets] = useState([]);
-  const [activeWalletId, setActiveWalletId] = useState("");
+function readCachedDashboardWallets(accountUserId) {
+  if (!accountUserId) return [];
+  try {
+    const cached = JSON.parse(localStorage.getItem("world_wallet_dashboard_wallets_v1:" + accountUserId) || "[]");
+    if (!Array.isArray(cached)) return [];
+    return cached.filter(item => item && (typeof item.id === "string" || typeof item.id === "number"))
+      .map(item => ({
+        id: String(item.id),
+        name: typeof item.name === "string" ? item.name : "Wallet",
+        wallet_number: item.wallet_number == null ? null : String(item.wallet_number),
+        active: item.active === true,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export default function DashboardWalletPanel({ accessToken, apiBaseUrl, accountUserId = "", onWalletSwitched }) {
+  // Hydrate only this account's last server-confirmed wallet labels. The
+  // authenticated server list below remains authoritative and replaces cache.
+  const [wallets, setWallets] = useState(() => readCachedDashboardWallets(accountUserId));
+  const [activeWalletId, setActiveWalletId] = useState(() => {
+    const cached = readCachedDashboardWallets(accountUserId);
+    return String(cached.find(item => item.active)?.id || cached[0]?.id || "");
+  });
+  const [walletListLoaded, setWalletListLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -34,6 +55,7 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWallet
     if (!accessToken) {
       setWallets([]);
       setActiveWalletId("");
+      setWalletListLoaded(false);
       return;
     }
     setLoading(true);
@@ -50,14 +72,32 @@ export default function DashboardWalletPanel({ accessToken, apiBaseUrl, onWallet
       // list. Never retain a previous account's wallets after a confirmed empty result.
       setWallets(nextWallets);
       const serverActiveId = data.active_wallet_id || nextWallets.find(item => item.active)?.id || "";
-      setActiveWalletId(serverActiveId);
+      setActiveWalletId(String(serverActiveId || ""));
+      setWalletListLoaded(true);
+      if (accountUserId) {
+        try {
+          localStorage.setItem("world_wallet_dashboard_wallets_v1:" + accountUserId, JSON.stringify(nextWallets.map(item => ({
+            id: String(item.id),
+            name: typeof item.name === "string" ? item.name : "Wallet",
+            wallet_number: item.wallet_number == null ? null : String(item.wallet_number),
+            active: String(item.id) === String(serverActiveId),
+          }))));
+        } catch {}
+      }
     } catch (err) {
       // Keep only this mounted session's last server-confirmed selection on transient failure.
       setError(err.message || "Wallet data could not be loaded.");
     } finally {
       setLoading(false);
     }
-  }, [accessToken, apiBaseUrl, authHeaders]);
+  }, [accessToken, apiBaseUrl, authHeaders, accountUserId]);
+
+  useEffect(() => {
+    setWalletListLoaded(false);
+    const cached = readCachedDashboardWallets(accountUserId);
+    setWallets(cached);
+    setActiveWalletId(String(cached.find(item => item.active)?.id || cached[0]?.id || ""));
+  }, [accountUserId]);
 
   useEffect(() => { loadWallets(); }, [loadWallets]);
 
