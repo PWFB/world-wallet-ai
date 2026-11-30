@@ -112,6 +112,7 @@ private data class DownloadApp(val name: String, val category: String, val descr
 private data class AssetLine(
     val symbol: String,
     val network: String,
+    val networkKey: String,
     val amount: String,
     val verified: Boolean
 )
@@ -689,6 +690,7 @@ private fun AptidoApp(
                     AssetLine(
                         symbol = item.optString("asset", "Asset"),
                         network = item.optString("network_label", item.optString("network", "Network unavailable")),
+                        networkKey = item.optString("network", "").lowercase(),
                         amount = balance,
                         verified = verified
                     )
@@ -1357,6 +1359,7 @@ private fun AppHome(
     onCopyExternalBridgeUrl: () -> Unit,
     onStartBinanceOwnershipProof: (PendingExternalWalletProof) -> Unit,
     verifiedAssets: List<AssetLine>,
+    addresses: List<WalletAddressLine>,
     balanceMessage: String,
     balanceBusy: Boolean,
     chat: List<ChatLine>,
@@ -1396,6 +1399,7 @@ private fun AppHome(
             "Home" -> HomePanel(
                 wallet = wallet,
                 verifiedAssets = verifiedAssets,
+                addresses = walletAddresses,
                 balanceMessage = balanceMessage,
                 balanceBusy = balanceBusy,
                 onRefreshBalances = onRefreshBalances,
@@ -2033,7 +2037,12 @@ private fun HomePanel(
             }
         }
         items(verifiedAssets) { asset ->
-            AssetCard(asset.symbol, asset.network, asset.amount, asset.verified, onClick = { onNavigate("Wallets") })
+            val address = addresses.firstOrNull { it.network.equals(asset.networkKey, ignoreCase = true) }
+            AssetCard(
+                asset.symbol, asset.network, asset.amount, asset.verified,
+                address = address,
+                onClick = { onNavigate("Wallets") }
+            )
         }
         item { Spacer(Modifier.height(12.dp)) }
     }
@@ -2045,8 +2054,10 @@ private fun AssetCard(
     network: String,
     amount: String,
     verified: Boolean,
+    address: WalletAddressLine? = null,
     onClick: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(14.dp),
@@ -2066,6 +2077,23 @@ private fun AssetCard(
         Column(horizontalAlignment = Alignment.End) {
             Text(amount, color = Paper, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             Text(if (verified) "Network verified" else "Not verified", color = if (verified) Green else Muted, fontSize = 10.sp)
+        }
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 50.dp, end = 8.dp, bottom = 12.dp)) {
+        if (address != null) {
+            Text(address.address, color = Paper, fontSize = 10.sp)
+            Text(
+                if (address.ownershipVerified) "Address ownership verified" else "Address attached · ownership not verified",
+                color = if (address.ownershipVerified) Green else Orange,
+                fontSize = 9.sp
+            )
+            TextButton(onClick = {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                    as? android.content.ClipboardManager
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(" ${symbol} wallet address", address.address))
+            }) { Text("Copy address", color = Orange, fontSize = 10.sp) }
+        } else {
+            Text("Address unavailable · open Wallets to attach this network address", color = Muted, fontSize = 10.sp)
         }
     }
 }
