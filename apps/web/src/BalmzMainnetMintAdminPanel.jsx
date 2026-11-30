@@ -89,19 +89,11 @@ export default function BalmzMainnetMintAdminPanel({ accessToken, apiBaseUrl }) 
         recentBlockhash: latestBlockhash.blockhash,
         provider,
       });
-      setSignedMint({ ...result, rentExemptLamports, lastValidBlockHeight: latestBlockhash.lastValidBlockHeight });
+      setSignedMint({ mintAddress: result.mintAddress, distributionTokenAccount: result.distributionTokenAccount, rentExemptLamports, lastValidBlockHeight: latestBlockhash.lastValidBlockHeight });
       setNotice("Wallet signature captured locally. Status: SIGNED — NOT BROADCAST. The mint does not yet exist on Mainnet.");
     } catch (cause) {
       setError(cause.message || "Mint transaction preparation or wallet signing failed.");
     } finally { setBusy(false); }
-  }
-
-  async function copySignedTransaction() {
-    if (!signedMint?.signedTransactionBase64) return;
-    try {
-      await navigator.clipboard.writeText(signedMint.signedTransactionBase64);
-      setNotice("Signed transaction bytes copied. They have not been broadcast.");
-    } catch { setError("Clipboard unavailable. The signed transaction remains visible for manual copying."); }
   }
 
   if (!adminVerified) return <article className="panel presale-delivery-admin-panel">
@@ -128,9 +120,7 @@ export default function BalmzMainnetMintAdminPanel({ accessToken, apiBaseUrl }) 
       <div className="tool-row"><div><b>Mint-account rent quote</b><small>{signedMint.rentExemptLamports.toLocaleString("en-US")} lamports</small></div></div>
       <div className="tool-row"><div><b>Blockhash last valid height</b><small>{signedMint.lastValidBlockHeight.toLocaleString("en-US")}</small></div></div>
       <div className="tool-row"><div><b>Transaction state</b><small>Signed locally · not broadcast · no Mainnet mint deployment has occurred</small></div></div>
-      <button type="button" className="secondary" onClick={copySignedTransaction}>Copy signed transaction bytes</button>
-      <textarea readOnly rows={4} value={signedMint.signedTransactionBase64} aria-label="Signed transaction base64" />
-      <p className="security-note">The mint keypair secret is never exported. The fully signed transaction already contains the required mint-account signature; treat its bytes as sensitive until expiry. The transaction expires after its blockhash window and must be freshly prepared if it expires.</p>
+      <p className="security-note">The fully signed transaction is retained only in this page's memory and is not exported, submitted or broadcast. The mint keypair secret is never exported. The blockhash expires; if this page is closed or the blockhash expires, prepare a fresh transaction after review.</p>
     </div>}
     <label className="security-note" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
       <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
