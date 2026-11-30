@@ -1458,7 +1458,7 @@ function App() {
     changeSelectedNetwork(defaultNetworkForEnvironment(environment));
   }
 
-  async function refreshSelectedNetworkBalance(forceAddressRefresh = false) {
+  async function refreshSelectedNetworkBalance(forceAddressRefresh = false, suppliedReport = null) {
     const requestId = ++balanceRequestIdRef.current;
     const requestedNetwork = normalizeNetworkId(selectedNetwork);
     if (!accessToken) {
@@ -1497,11 +1497,12 @@ function App() {
       const mainnetAsset = mainnetNativeSymbols[normalizedSelectedNetwork];
       if (mainnetAsset) {
         const activeWalletId = String(wallet?.wallet_id || wallet?.id || user?.wallet_id || "");
-        let report = !forceAddressRefresh &&
-          balanceVerificationReport &&
-          String(balanceVerificationReport.wallet_id || "") === activeWalletId
-          ? balanceVerificationReport
-          : null;
+        let report = suppliedReport ||
+          (!forceAddressRefresh &&
+            balanceVerificationReport &&
+            String(balanceVerificationReport.wallet_id || "") === activeWalletId
+            ? balanceVerificationReport
+            : null);
         if (!report) {
           const verificationResponse = await authorizedFetch(API_BASE_URL + "/api/v1/wallet/balance-verification");
           const verificationData = await verificationResponse.json().catch(() => ({}));
@@ -1590,19 +1591,22 @@ function App() {
     if (!accessToken || syncBusy) return;
     setSyncBusy(true);
     setSyncMessage("");
+    const warnings = [];
     try {
       const response = await authorizedWalletFetch(API_BASE_URL + "/api/v1/wallet/refresh", {
         method: "POST",
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || "Wallet sync failed.");
-      setWallet(data.wallet || fallbackWallet);
-      setAssets((data.assets || fallbackAssets).map(asset => ({
+      if (data.wallet && typeof data.wallet === "object") setWallet(data.wallet);
+      if (Array.isArray(data.assets)) setAssets(data.assets.map(asset => ({
         ...asset,
-        icon: asset.symbol.startsWith("BALMZ") ? "B" : asset.symbol === "USDT" ? "$" : asset.symbol === "ETH" ? "Ξ" : asset.symbol === "BNB" ? "◆" : "•",
+        icon: String(asset.symbol || "").startsWith("BALMZ") ? "B" : asset.symbol === "USDT" ? "$" : asset.symbol === "ETH" ? "Ξ" : asset.symbol === "BNB" ? "◆" : "•",
       })));
-      setActivity((data.transactions || []).map(tx => ({
+      if (Array.isArray(data.transactions)) setActivity(data.transactions.map(tx => ({
+        id: tx.id,
         type: tx.type,
+        asset: tx.asset || "",
         description: (tx.asset || "") + " • " + (tx.description || "Wallet transaction"),
         amount: (Number(tx.amount) >= 0 ? "+" : "") + Number(tx.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 8 }) + " " + (tx.asset || ""),
         raw_amount: Number(tx.amount),
@@ -1612,11 +1616,59 @@ function App() {
         tx_hash: tx.tx_hash,
         confirmations: Number(tx.confirmations || 0),
         block_height: tx.block_height,
+        network: tx.network,
       })));
+      if (Array.isArray(data.warnings)) warnings.push(...data.warnings.filter(Boolean));
+      if (Array.isArray(data.updates)) {
+        setSyncedBalanceAssets([...new Set(data.updates.map(item => String(item?.asset || "").trim().toUpperCase()).filter(Boolean))]);
+        setSyncedBalanceNetworks([...new Set(data.updates.map(item => {
+          const network = String(item?.network || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+          const symbol = String(item?.asset || "").trim().toUpperCase();
+          return network && symbol ? network + ":" + symbol : "";
+        }).filter(Boolean))]);
+      }
+      if (data.network_status) setNetworkStatus(data.network_status);
+      if (data.last_balance_sync_at) setLastSyncedAt(data.last_balance_sync_at);
+
+      // A wallet refresh must also refresh stored asset quotes and the verified
+      // chain report; otherwise the dashboard can keep showing an old valuation
+      // or an old "Unavailable" result after a successful chain sync.
+      const [priceRefresh, balanceRefresh] = await Promise.allSettled([
+        (async () => {
+          const priceResponse = await authorizedWalletFetch(API_BASE_URL + "/api/v1/prices/refresh", { method: "POST" });
+          const priced = await priceResponse.json().catch(() => ({}));
+          if (!priceResponse.ok) throw new Error(priced.detail || "Stored portfolio valuation could not be refreshed.");
+          if (priced.wallet && typeof priced.wallet === "object") setWallet(priced.wallet);
+          if (Array.isArray(priced.assets)) setAssets(priced.assets.map(asset => ({
+            ...asset,
+            icon: String(asset.symbol || "").startsWith("BALMZ") ? "B" : asset.symbol === "USDT" ? "$" : asset.symbol === "ETH" ? "Ξ" : asset.symbol === "BNB" ? "◆" : "•",
+          })));
+        })(),
+        (async () => {
+          const balanceResponse = await authorizedWalletFetch(API_BASE_URL + "/api/v1/wallet/balance-verification");
+          const reportData = await balanceResponse.json().catch(() => ({}));
+          if (!balanceResponse.ok) throw new Error(reportData.detail || "Verified chain balances could not be refreshed.");
+          const report = validateBalanceVerificationReport(reportData);
+          setBalanceVerificationReport(report);
+          setBalanceVerificationError("");
+          const verifiedMainnetRead = report.assets.some(item =>
+            item?.verified === true && ["bitcoin", "ethereum", "bnb", "solana_mainnet"].includes(normalizeNetworkId(item.network))
+          );
+          setHasVerifiedMainnetBalance(verifiedMainnetRead);
+          return report;
+        })(),
+        refreshMarketPrices(),
+      ]);
+      if (priceRefresh.status === "rejected") warnings.push(priceRefresh.reason?.message || "Stored portfolio valuation could not be refreshed.");
+      let refreshedReport = null;
+      if (balanceRefresh.status === "fulfilled") refreshedReport = balanceRefresh.value;
+      else warnings.push(balanceRefresh.reason?.message || "Verified chain balances could not be refreshed.");
+      if (refreshedReport) await refreshSelectedNetworkBalance(true, refreshedReport);
+      else await refreshSelectedNetworkBalance(true);
+
       setApiStatus("online");
-      setLastSyncedAt(new Date());
       setLastSyncedAt(data.refreshed_at ? new Date(data.refreshed_at) : new Date());
-      setSyncMessage(data.warnings?.length ? data.warnings.join(" • ") : "Wallet data refreshed.");
+      setSyncMessage(warnings.length ? warnings.join(" • ") : "Wallet, verified balances and valuation refreshed.");
     } catch (error) {
       setSyncMessage(error.message || "Wallet sync failed.");
       setApiStatus("error");
@@ -2539,7 +2591,7 @@ function App() {
 
             <div className="balance-grid web3-balance-grid">
               <article className="hero-card dashboard-action-card" {...dashboardCardAction(() => setActive("Wallets"))}>
-                <div className="card-top"><span>{selectedNetworkBalance ? (selectedNetwork === "solana_devnet" ? "SOLANA DEVNET BALANCE" : selectedNetwork === "solana_mainnet" ? "SOLANA MAINNET BALANCE" : selectedNetwork === "sepolia" ? "SEPOLIA BALANCE" : selectedNetwork === "bnb" ? "BNB CHAIN BALANCE" : selectedNetwork === "bitcoin" ? "BITCOIN BALANCE" : "ETHEREUM MAINNET BALANCE") : "PORTFOLIO VALUE"}</span><div className="balance-card-tools"><DashboardWalletPanel accessToken={accessToken} apiBaseUrl={API_BASE_URL} onWalletSwitched={async () => { await syncWallet(); await refreshSelectedNetworkBalance(true); }} /><button onClick={() => setShowBalance(!showBalance)} aria-label={showBalance ? "Hide balance" : "Show balance"}>{showBalance ? "◉" : "◎"}</button></div></div>
+                <div className="card-top"><span>{selectedNetworkBalance ? (selectedNetwork === "solana_devnet" ? "SOLANA DEVNET BALANCE" : selectedNetwork === "solana_mainnet" ? "SOLANA MAINNET BALANCE" : selectedNetwork === "sepolia" ? "SEPOLIA BALANCE" : selectedNetwork === "bnb" ? "BNB CHAIN BALANCE" : selectedNetwork === "bitcoin" ? "BITCOIN BALANCE" : "ETHEREUM MAINNET BALANCE") : "PORTFOLIO VALUE"}</span><div className="balance-card-tools"><DashboardWalletPanel accessToken={accessToken} apiBaseUrl={API_BASE_URL} accountUserId={accountUserId} onWalletSwitched={async () => { await syncWallet(); }} /><button type="button" onClick={() => syncWallet()} disabled={syncBusy || !accessToken} aria-label="Refresh wallet" title="Refresh wallet">{syncBusy ? "…" : "↻"}</button><button onClick={() => setShowBalance(!showBalance)} aria-label={showBalance ? "Hide balance" : "Show balance"}>{showBalance ? "◉" : "◎"}</button></div></div>
                 <div className="hero-balance">{showBalance ? (selectedNetworkBalance ? number(selectedNetworkBalance.balance) : walletBalanceText) : "••••••••"} <small>{selectedNetworkBalance ? selectedNetworkBalance.asset : selectedNetworkBalanceMessage ? "" : "USD"}</small></div>
                 <div className="balance-meta"><span>{!showBalance ? "Balance hidden" : selectedNetworkBalance ? (selectedNetwork === "solana_devnet" || selectedNetwork === "sepolia" ? "On-chain testnet balance · not USD" : "Live on-chain balance · token value shown separately") : selectedNetworkBalanceMessage || walletBalanceCaption}</span><b className="neutral">{selectedNetworkBalance ? (selectedNetworkBalance.syncedAt ? "Synced " + new Date(selectedNetworkBalance.syncedAt).toLocaleTimeString() : "On-chain balance") : wallet.change_24h == null ? "24h change unavailable" : Number(wallet.change_24h).toFixed(2) + "% 24h"}</b></div>
 
