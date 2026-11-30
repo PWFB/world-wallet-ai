@@ -13,6 +13,7 @@ import { validateWalletAddressBalanceResponse } from "./wallet-address-balance.j
 import { validatePortfolioRefreshResponse } from "./portfolio-refresh-response.js";
 import { signPreparedSolanaDelivery } from "./solana-delivery-wallet.js";
 
+const BalmzMainnetMintAdminPanel = lazy(() => import("./BalmzMainnetMintAdminPanel.jsx"));
 const WalletVault = lazy(() => import("./WalletVault.jsx"));
 const ContractTools = lazy(() => import("./ContractTools.jsx"));
 const WalletSafetyLayer = lazy(() => import("./WalletSafetyLayer.jsx"));
@@ -2828,6 +2829,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
       </article>
 
       <BalmzDeliveryAdminPanel accessToken={accessToken} apiBaseUrl={apiBaseUrl} />
+      <BalmzMainnetMintAdminPanel accessToken={accessToken} apiBaseUrl={apiBaseUrl} />
 
       <article className="panel presale-scope-panel">
         <div className="panel-head"><div><h2>Network and transaction scope</h2><span>Production activity and test evidence remain isolated.</span></div></div>
