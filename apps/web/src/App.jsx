@@ -1010,7 +1010,7 @@ function App() {
       // leave the dashboard signed in visually while every authenticated API
       // request is rejected by the backend. Try obtaining a fresh Neon token
       // whenever a Neon session exists, even without an OAuth callback marker.
-      if (persistedToken) {
+      if (persistedToken && !persistedToken.startsWith("wwpin_")) {
         try { localStorage.removeItem(TOKEN_KEY); } catch {}
       }
 
