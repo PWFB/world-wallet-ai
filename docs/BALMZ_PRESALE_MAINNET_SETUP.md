@@ -2,7 +2,7 @@
 
 ## Current release state
 
-- BALMZ presale price target: **$7 USD per token**.
+- BALMZ presale price target: **$12 USD per token**.
 - Launch target: **1 BALMZ-SOL = 1 SOL**, a target that requires a separately disclosed market/liquidity mechanism and is not guaranteed by token metadata.
 - The existing BALMZ mint `HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF` is **Solana Devnet only**. It is for testing and must not be used to accept real presale payments.
 - Presale payment acceptance remains disabled until the production mint, receiver ownership, supply policy, finalized-payment verification, replay protection, token allocation, and launch/liquidity controls are reviewed.
@@ -137,7 +137,7 @@ Do not change these flags as part of routine deployment or testing. The API fail
 3. Verify the 31-billion global allocation ledger and confirm the 1-billion initial presale tranche is included within the 10-billion Solana allocation.
 4. Run the full regression suite against the release candidate, including finalized payment, exact receiver/amount, duplicate signature, concurrent allocation, expiry, malformed RPC response, and failure handling.
 5. Complete a separately reviewed token-delivery design and tested delivery/reconciliation process. Settlement currently records allocations only.
-6. Publish clear buyer disclosures for the $7 USD target, the non-guaranteed 1 BALMZ-SOL = 1 SOL launch target, liquidity/market risks, settlement timing, and the refund/support process.
+6. Publish clear buyer disclosures for the $12 USD target, the non-guaranteed 1 BALMZ-SOL = 1 SOL launch target, liquidity/market risks, settlement timing, and the refund/support process.
 7. Obtain explicit project-owner release approval only after independent review of the evidence. Keep presale payment acceptance disabled until then.
 
 Never paste private keys, seed phrases, wallet PINs, or OTPs into chat or source control. No readiness check or documentation change authorizes minting, authority revocation, transfers, or presale activation.

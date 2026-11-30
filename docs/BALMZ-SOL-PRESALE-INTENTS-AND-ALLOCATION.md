@@ -2,7 +2,7 @@
 
 ## Implemented in this change
 
-- Server-priced payment intents use the configured USD presale target ($7 per token) and a fresh CoinGecko SOL/USD quote. The browser cannot submit expected lamports or override the price.
+- Server-priced payment intents use the configured USD presale target $12 per token and a fresh CoinGecko SOL/USD quote. The browser cannot submit expected lamports or override the price.
 - SOL payment amounts are converted to integer lamports using round-up semantics; BALMZ-SOL quantities are represented at exactly 9 decimals.
 - Quotes expire after 20 minutes and bind the authenticated account, payer public address, treasury address, token amount, USD price, SOL/USD quote, expected lamports, and quote timestamp.
 - PostgreSQL reserves tokens when an intent is created. Expired pending intents release their reservations when the next intent is created or the expired intent is settled.
@@ -36,7 +36,7 @@ Both payment endpoints now also fail closed unless the separate token-delivery g
 - No refund, chargeback, overpayment credit, partial payment, or treasury reconciliation workflow is implemented. Non-exact transfers are rejected and require a separate manual support/refund process.
 - A finalized transaction and a configured treasury balance do not independently prove legal ownership or authority. The treasury ownership flag requires separate wallet-native proof and project-owner review.
 - A database ledger is not proof of reserves and is not a token custody system.
-- The $7 USD presale quote is separate from the planned 1 BALMZ-SOL = 1 SOL launch target; that target is not a guaranteed market price or liquidity mechanism.
+- The $12 USD presale quote is separate from the planned 1 BALMZ-SOL = 1 SOL launch target; that target is not a guaranteed market price or liquidity mechanism.
 
 ## Concurrency tests and operational reconciliation
 

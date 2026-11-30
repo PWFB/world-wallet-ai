@@ -113,7 +113,7 @@ class BalmzPresaleReadinessTests(unittest.TestCase):
             result = main.balmz_presale_status({"id": "test-user"})
 
         self.assertEqual(result["stage"], "planning")
-        self.assertEqual(result["presale_price_usd"], 7.0)
+        self.assertEqual(result["presale_price_usd"], 12.0)
         self.assertEqual(result["launch_target"], "1 BALMZ-SOL = 1 SOL")
         self.assertFalse(result["launch_price_guaranteed"])
         self.assertFalse(result["payment_acceptance_enabled"])

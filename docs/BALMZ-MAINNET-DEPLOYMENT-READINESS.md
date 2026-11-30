@@ -156,7 +156,7 @@ Current application CI evidence for the reviewed later baseline was not returned
 
 The owner-selected presale reference is **$12 USD per BALMZ-SOL token** for the 1B initial tranche inside the 10B Solana allocation. It is not a market price, valuation, guaranteed return, exchange quote, or liquidity promise. The separate 1 BALMZ-SOL = 1 SOL statement remains a launch target only.
 
-GitHub search found stale **$7** text in `apps/web/src/FeaturePage.jsx`, `docs/BALMZ_PRESALE_MAINNET_SETUP.md`, and `docs/BALMZ-SOL-MAINNET-PRESALE-RUNBOOK.md` / related presale documentation, while `contracts/README.md` and the release-readiness document record $12. This inconsistency must be corrected and regression-tested before the presale page or payment flow is opened. It does not change token contract supply and does not block a separately approved token deployment by itself.
+The previously identified stale $7 references in the presale page, backend price constant, setup guide, and payment-intent documentation have been corrected to the owner-approved $12 USD presale reference and covered by a backend readiness regression assertion. This pricing correction does not deploy a token, open payment acceptance, or change the separate 1 BALMZ-SOL = 1 SOL launch target.
 
 ## 8. Final go/no-go gates
 
