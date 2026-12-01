@@ -11,18 +11,22 @@ describe("BALMZ EVM fixed-supply deployment", function () {
     const [defaultSigner] = await ethers.getSigners();
     let deployer = defaultSigner;
 
-    if (chainId === 56) {
+    if (chainId === 1 || chainId === 56) {
       await network.provider.send("hardhat_setBalance", [
         RESERVE_RECIPIENT,
         "0x56BC75E2D63100000",
       ]);
       await network.provider.send("hardhat_impersonateAccount", [RESERVE_RECIPIENT]);
       deployer = await ethers.getSigner(RESERVE_RECIPIENT);
-    } else {
-      expect(chainId).to.equal(31337);
     }
 
     const Token = await ethers.getContractFactory("BalmzToken", deployer);
+
+    if (chainId === 999) {
+      await expect(Token.deploy()).to.be.revertedWith("Unsupported BALMZ deployment chain");
+      return;
+    }
+
     const token = await Token.deploy();
     await token.waitForDeployment();
 
@@ -30,7 +34,7 @@ describe("BALMZ EVM fixed-supply deployment", function () {
     expect(await token.symbol()).to.equal("BALMZ");
     expect(await token.decimals()).to.equal(18);
 
-    if (chainId === 31337) {
+    if (chainId === 31337 || chainId === 1) {
       expect(await token.totalSupply()).to.equal(11n * BILLION);
       expect(await token.INITIAL_SUPPLY()).to.equal(11n * BILLION);
       expect(await token.balanceOf(deployer.address)).to.equal(10n * BILLION);
@@ -46,16 +50,24 @@ describe("BALMZ EVM fixed-supply deployment", function () {
       expect(await token.balanceOf(vestingAddress)).to.equal(BILLION);
       expect(await vesting.cliffTimestamp() - await vesting.startTimestamp()).to.equal(365n * 24n * 60n * 60n);
       expect(await vesting.vestingEndTimestamp() - await vesting.cliffTimestamp()).to.equal(1095n * 24n * 60n * 60n);
-    } else {
+    } else if (chainId === 56) {
       expect(await token.totalSupply()).to.equal(10n * BILLION);
       expect(await token.INITIAL_SUPPLY()).to.equal(10n * BILLION);
       expect(await token.balanceOf(deployer.address)).to.equal(10n * BILLION);
       expect(await token.RESERVE_MINTED_SUPPLY()).to.equal(0n);
       expect(await token.RESERVE_VESTING_WALLET()).to.equal(ethers.ZeroAddress);
+    } else if (chainId === 11155111) {
+      expect(await token.totalSupply()).to.equal(BILLION);
+      expect(await token.INITIAL_SUPPLY()).to.equal(BILLION);
+      expect(await token.balanceOf(deployer.address)).to.equal(BILLION);
+      expect(await token.RESERVE_MINTED_SUPPLY()).to.equal(0n);
+      expect(await token.RESERVE_VESTING_WALLET()).to.equal(ethers.ZeroAddress);
+    } else {
+      throw new Error(`Unexpected test chain ID: ${chainId}`);
     }
 
-    if (chainId === 56) {
+    if (chainId === 1 || chainId === 56) {
       await network.provider.send("hardhat_stopImpersonatingAccount", [RESERVE_RECIPIENT]);
     }
-  });
+  });;
 });
