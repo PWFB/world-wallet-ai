@@ -19,10 +19,6 @@ function sha256(value) {
   return crypto.createHash("sha256").update(value).digest("hex");
 }
 
-function stableJson(value) {
-  return JSON.stringify(value, Object.keys(value).sort());
-}
-
 function fail(message) {
   console.error("BALMZ artifact manifest failed:", message);
   process.exit(1);
@@ -55,11 +51,12 @@ for (const target of targets) {
   const matchingBuild = buildInfoFiles.map((file) => ({
     file,
     info: JSON.parse(fs.readFileSync(path.join(buildInfoRoot, file), "utf8")),
-  })).find(({ info }) =>
-    info.output?.contracts?.[target.source]?.[target.name] &&
-    info.output.contracts[target.source][target.name].evm?.bytecode?.object
-  );
-  if (!matchingBuild) fail("Could not associate artifact with compiler build-info: " + target.name);
+  })).find(({ info }) => {
+    const output = info.output?.contracts?.[target.source]?.[target.name];
+    const object = output?.evm?.bytecode?.object;
+    return typeof object === "string" && ("0x" + object).toLowerCase() === artifact.bytecode.toLowerCase();
+  });
+  if (!matchingBuild) fail("No compiler build-info exactly matches artifact bytecode: " + target.name);
 
   const { info } = matchingBuild;
   if (info.solcVersion !== "0.8.24" || !String(info.solcLongVersion || "").startsWith("0.8.24+")) {
@@ -72,10 +69,6 @@ for (const target of targets) {
   }
 
   const outputContract = info.output.contracts[target.source][target.name];
-  const compiledBytecode = "0x" + outputContract.evm.bytecode.object;
-  if (compiledBytecode.toLowerCase() !== artifact.bytecode.toLowerCase()) {
-    fail("Artifact bytecode does not match its compiler build-info: " + target.name);
-  }
 
   compiled.push({
     contract: target.name,
