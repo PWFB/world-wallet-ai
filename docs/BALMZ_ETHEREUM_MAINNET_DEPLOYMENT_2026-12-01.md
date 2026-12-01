@@ -34,15 +34,24 @@ The vesting contract bytecode exists, its token reference equals the token contr
 
 The reserve is included in Ethereum's 11B total and must not be added again to the 31B cross-chain allocation.
 
-## Source verification
+## Source verification and explorer results
 
-Sourcify verification completed with `exact_match` for both creation and runtime bytecode at 2026-12-01 15:47:56 UTC.
+Sourcify completed exact-match verification for both contracts:
 
-- [Sourcify verification record](https://sourcify.dev/server/v2/verify/d9f906a7-1ae1-43c0-93f3-9f1c8a827809)
-- [Routescan contract page](https://routescan.io/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40?chainid=1)
-- [Blockscout contract page](https://eth.blockscout.com/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40)
+| Contract | Sourcify | Routescan | Blockscout |
+|---|---|---|---|
+| BALMZ token | Exact match (creation and runtime) | **Pass - Verified** | Fail - Unable to verify |
+| Reserve vesting | Exact match (creation and runtime) | **Pass - Verified** | Fail - Unable to verify |
 
-Etherscan source submission was rate-limited by its daily submission limit. Sourcify created Routescan and Blockscout verification jobs; their final external statuses still need to be checked. The reserve vesting contract source has not yet been separately submitted for verification.
+Verification records:
+- Token Sourcify job: `d9f906a7-1ae1-43c0-93f3-9f1c8a827809`, completed 2026-12-01 15:47:56 UTC
+- Reserve vesting Sourcify job: `fcaa94dc-470b-4959-80a7-43587cc54420`, completed 2026-12-01 16:23:48 UTC
+- [Token on Routescan](https://routescan.io/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40?chainid=1)
+- [Reserve vesting on Routescan](https://routescan.io/address/0xF3B2D104138f5087B1CB3cdc56688cD13994E896?chainid=1)
+- [Token on Blockscout](https://eth.blockscout.com/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40)
+- [Reserve vesting on Blockscout](https://eth.blockscout.com/address/0xF3B2D104138f5087B1CB3cdc56688cD13994E896)
+
+Etherscan source submissions were rate-limited by its daily submission limit. The Blockscout jobs returned `Fail - Unable to verify`; this is recorded as an explorer-specific failure and is not represented as a successful Blockscout verification. Sourcify and Routescan both report successful exact-match/verified results for each contract.
 
 ## World Wallet AI backend configuration
 
@@ -52,15 +61,13 @@ When the backend service is available, set the public contract address as the ba
 WORLD_WALLET_BALMZ_ETH_CONTRACT=0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40
 ```
 
-Do not set this variable to the reserve vesting address. Do not hardcode RPC credentials or private keys. The current frontend reads the BALMZ network contract registry from the authenticated `/api/v1/tokens` endpoint; the backend must be redeployed with the reviewed environment value before the app can show this contract as an active registered token. Render is currently unavailable/suspended, so this runtime configuration and live wallet UI confirmation are still pending.
+Do not set this variable to the reserve vesting address. Do not hardcode RPC credentials or private keys. The current frontend reads the BALMZ network contract registry from the authenticated `/api/v1/tokens` endpoint; the backend must be redeployed with the reviewed environment value before the app can show this contract as an active registered token. Render runtime configuration and live wallet UI confirmation remain pending.
 
 ## Remaining production gates
 
 - BNB Chain Mainnet deployment and independent verification: pending.
 - Solana Mainnet mint and independent verification: pending.
 - Independent second-RPC evidence and block hash: pending.
-- Separate Sourcify verification of the reserve vesting contract: pending.
-- External Routescan/Blockscout verification job status checks: pending.
 - Global 31B reconciliation: partial deployment, not complete.
 - Presale payment/delivery, liquidity, listing, and public launch: remain closed pending all release gates and explicit approval.
 
