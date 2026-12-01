@@ -2014,10 +2014,10 @@ function App() {
       localStorage.removeItem(EXPLICIT_LOGOUT_KEY);
       sessionStorage.setItem("world_wallet_social_return", provider);
       if (provider === "google") sessionStorage.setItem("world_wallet_google_return", "1");
-      // Production Neon Auth currently trusts the Render frontend origin.
-      // Keep OAuth callbacks on that same origin so desktop browser returns do
-      // not land on an untrusted domain; localhost remains available in dev.
-      const callbackOrigin = ["localhost", "127.0.0.1"].includes(window.location.hostname)
+      // OAuth must complete on the trusted production origin, including when
+      // the app is running inside a Capacitor WebView whose hostname is localhost.
+      // Use localhost only for an actual Vite development session.
+      const callbackOrigin = import.meta.env.DEV
         ? window.location.origin
         : "https://world-wallet-ai-frontend.onrender.com";
       const result = await authClient.signIn.social({
