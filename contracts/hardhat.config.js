@@ -8,8 +8,19 @@ const BNB_RPC_URL = process.env.BSC_RPC_URL || process.env.WORLD_WALLET_BSC_RPC_
 const SEPOLIA_RPC_URL = process.env.SEPOLIA_RPC_URL || process.env.WORLD_WALLET_SEPOLIA_RPC_URL || "https://rpc.sepolia.dev";
 const accounts = PRIVATE_KEY ? [PRIVATE_KEY] : [];
 
+// Keep release bytecode reproducible: compiler, EVM target, optimizer and metadata
+// settings are explicit rather than inherited from changing compiler defaults.
+const RELEASE_SOLC_VERSION = "0.8.24";
+
 module.exports = {
-  solidity: "0.8.24",
+  solidity: {
+    version: RELEASE_SOLC_VERSION,
+    settings: {
+      optimizer: { enabled: false, runs: 200 },
+      evmVersion: "shanghai",
+      metadata: { bytecodeHash: "ipfs", appendCBOR: true },
+    },
+  },
   networks: {
     hardhat: {
       chainId: Number(process.env.HARDHAT_CHAIN_ID || 31337),

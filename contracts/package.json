@@ -5,6 +5,8 @@
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
+    "artifact:manifest": "node scripts/create-artifact-manifest.js",
+    "release:artifact": "hardhat compile && node scripts/create-artifact-manifest.js",
     "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
     "deploy:ethereum": "hardhat run scripts/deploy.js --network ethereum",
     "deploy:bnb": "hardhat run scripts/deploy.js --network bnb",
