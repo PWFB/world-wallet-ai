@@ -1,4 +1,8 @@
-import { Contract, ContractFactory, formatEther, parseEther } from "ethers";
+import { Contract, ContractFactory, formatEther, keccak256, parseEther } from "ethers";
+
+// A preflight is valid only when created by this module instance. The WeakMap
+// prevents callers from fabricating or replacing the transaction after review.
+const PREFLIGHTS = new WeakMap();
 
 export const BALMZ_APPROVED_EVM_DEPLOYER = "0xbbdb482ae0895e496676ec84501d2945a404ff2c";
 
@@ -66,7 +70,8 @@ export async function prepareBalmzEvmWalletDeployment({ provider, artifact }) {
     throw new Error("The approved wallet does not have enough " + config.nativeSymbol + " for the buffered deployment estimate.");
   }
 
-  return Object.freeze({
+  const transaction = Object.freeze({ ...request, chainId: network.chainId, gasLimit, ...(feeData.maxFeePerGas ? { maxFeePerGas: feeData.maxFeePerGas, maxPriorityFeePerGas: feeData.maxPriorityFeePerGas } : { gasPrice: feeData.gasPrice }) });
+  const result = Object.freeze({
     chainId: Number(network.chainId),
     network: config.network,
     networkLabel: config.label,
@@ -83,8 +88,16 @@ export async function prepareBalmzEvmWalletDeployment({ provider, artifact }) {
     gasPriceWei: unitPrice.toString(),
     estimatedMaximumCost: estimatedMaximumCost.toString(),
     nativeBalance: nativeBalance.toString(),
-    transaction: Object.freeze({ ...request, chainId: network.chainId, gasLimit, ...(feeData.maxFeePerGas ? { maxFeePerGas: feeData.maxFeePerGas, maxPriorityFeePerGas: feeData.maxPriorityFeePerGas } : { gasPrice: feeData.gasPrice }) }),
+    transaction,
   });
+  PREFLIGHTS.set(result, Object.freeze({
+    artifactHash: keccak256(artifact.bytecode),
+    transactionData: request.data,
+    transaction,
+    chainId: Number(network.chainId),
+    signerAddress: signerAddress.toLowerCase(),
+  }));
+  return result;
 }
 
 /**
@@ -94,21 +107,50 @@ export async function prepareBalmzEvmWalletDeployment({ provider, artifact }) {
 export async function submitBalmzEvmWalletDeployment({ provider, artifact, preflight, ownerConfirmed = false }) {
   if (!ownerConfirmed) throw new Error("Explicit owner confirmation is required before requesting the deployment signature.");
   assertArtifact(artifact);
-  if (!provider?.request || !preflight?.transaction) throw new Error("A fresh successful wallet preflight is required.");
+  if (!provider?.request || !preflight || typeof preflight !== "object") throw new Error("A fresh successful wallet preflight is required.");
+  const trustedPreflight = PREFLIGHTS.get(preflight);
+  if (!trustedPreflight) throw new Error("Preflight is missing, expired, or was modified outside this module. Run the read-only preflight again.");
+  if (trustedPreflight.artifactHash !== keccak256(artifact.bytecode)) {
+    throw new Error("Compiled artifact changed after preflight. Run the read-only preflight again.");
+  }
 
   const { BrowserProvider } = await import("ethers");
   const browserProvider = new BrowserProvider(provider);
   const network = await browserProvider.getNetwork();
   const config = configForChain(network.chainId);
-  if (Number(network.chainId) !== preflight.chainId) throw new Error("Wallet network changed after preflight. Re-run preflight.");
+  if (Number(network.chainId) !== trustedPreflight.chainId || Number(network.chainId) !== preflight.chainId) throw new Error("Wallet network changed after preflight. Re-run preflight.");
   const signer = await browserProvider.getSigner();
   const signerAddress = await signer.getAddress();
   if (signerAddress.toLowerCase() !== BALMZ_APPROVED_EVM_DEPLOYER ||
-      signerAddress.toLowerCase() !== preflight.signerAddress.toLowerCase()) {
+      signerAddress.toLowerCase() !== preflight.signerAddress.toLowerCase() ||
+      signerAddress.toLowerCase() !== trustedPreflight.signerAddress) {
     throw new Error("Wallet account changed after preflight. Reconnect the approved deployer.");
   }
 
-  const tx = await signer.sendTransaction(preflight.transaction);
+  // Rebuild and validate the creation payload at submission time. Never use a
+  // transaction object supplied by the UI or caller as the source of truth.
+  const factory = new ContractFactory(artifact.abi, artifact.bytecode, signer);
+  const freshRequest = await factory.getDeployTransaction();
+  if (freshRequest.to != null || freshRequest.data !== trustedPreflight.transactionData ||
+      freshRequest.data !== trustedPreflight.transaction.data) {
+    throw new Error("Deployment bytecode or transaction target changed after preflight. No wallet request was made.");
+  }
+  const freshGas = await browserProvider.estimateGas({ ...freshRequest, from: signerAddress });
+  const feeData = await browserProvider.getFeeData();
+  const unitPrice = feeData.maxFeePerGas ?? feeData.gasPrice;
+  if (unitPrice == null || unitPrice <= 0n) throw new Error("The selected RPC did not return a usable gas price.");
+  const gasLimit = (freshGas * 120n + 99n) / 100n;
+  const maximumCost = gasLimit * unitPrice;
+  if (await browserProvider.getBalance(signerAddress) < maximumCost) {
+    throw new Error("The approved wallet no longer has enough native currency for the buffered deployment estimate.");
+  }
+  const transaction = {
+    ...freshRequest,
+    chainId: network.chainId,
+    gasLimit,
+    ...(feeData.maxFeePerGas ? { maxFeePerGas: feeData.maxFeePerGas, maxPriorityFeePerGas: feeData.maxPriorityFeePerGas } : { gasPrice: feeData.gasPrice }),
+  };
+  const tx = await signer.sendTransaction(transaction);
   const receipt = await tx.wait(2);
   if (!receipt || receipt.status !== 1 || !receipt.contractAddress) {
     throw new Error("Deployment did not produce a successful contract-creation receipt.");
