@@ -40,21 +40,47 @@
   },
   "sourceVerification": {
     "provider": "Sourcify",
-    "verificationId": "d9f906a7-1ae1-43c0-93f3-9f1c8a827809",
-    "status": "exact_match",
-    "creationBytecodeMatch": "exact_match",
-    "runtimeBytecodeMatch": "exact_match",
-    "verifiedAt": "2026-12-01T15:47:56Z",
-    "explorerVerification": {
-      "etherscan": "rate_limited_daily_submission_limit",
-      "routescanJobId": "9087012c-a1cc-51d9-95ee-62a44fa08c34",
-      "routescanStatus": "pending_external_job_status_check",
-      "routescanUrl": "https://routescan.io/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40?chainid=1",
-      "blockscoutJobId": "62c857a4cdeb5b243b35df2a072c3cc18b5d4f406b0eec2c",
-      "blockscoutStatus": "pending_external_job_status_check",
-      "blockscoutUrl": "https://eth.blockscout.com/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40"
+    "token": {
+      "verificationId": "d9f906a7-1ae1-43c0-93f3-9f1c8a827809",
+      "match": "exact_match",
+      "creationBytecodeMatch": "exact_match",
+      "runtimeBytecodeMatch": "exact_match",
+      "verifiedAt": "2026-12-01T15:47:56Z"
     },
-    "vestingSourceVerification": "not_yet_submitted"
+    "vesting": {
+      "verificationId": "fcaa94dc-470b-4959-80a7-43587cc54420",
+      "match": "exact_match",
+      "creationBytecodeMatch": "exact_match",
+      "runtimeBytecodeMatch": "exact_match",
+      "verifiedAt": "2026-12-01T16:23:48Z"
+    },
+    "explorers": {
+      "etherscan": "rate_limited_daily_submission_limit",
+      "routescan": {
+        "token": {
+          "jobId": "9087012c-a1cc-51d9-95ee-62a44fa08c34",
+          "status": "Pass - Verified",
+          "url": "https://routescan.io/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40?chainid=1"
+        },
+        "vesting": {
+          "jobId": "0b89e458-4c7a-5871-adb9-87d0baae9c5f",
+          "status": "Pass - Verified",
+          "url": "https://routescan.io/address/0xF3B2D104138f5087B1CB3cdc56688cD13994E896?chainid=1"
+        }
+      },
+      "blockscout": {
+        "token": {
+          "jobId": "62c857a4cdeb5b243b35df2a072c3cc18b5d4f406b0eec2c",
+          "status": "Fail - Unable to verify",
+          "url": "https://eth.blockscout.com/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40"
+        },
+        "vesting": {
+          "jobId": "f3b2d104138f5087b1cb3cdc56688cd13994e8966b0ef494",
+          "status": "Fail - Unable to verify",
+          "url": "https://eth.blockscout.com/address/0xF3B2D104138f5087B1CB3cdc56688cD13994E896"
+        }
+      }
+    }
   },
   "releaseStatus": {
     "ethereumDeployment": "verified",
@@ -67,8 +93,8 @@
   "evidenceLimitations": [
     "This record is based on command output supplied by the project owner; it is not an independent RPC session performed by the repository maintainer.",
     "No block hash or independent second-RPC result is included.",
-    "The reserve vesting source has not yet been separately submitted to Sourcify.",
-    "Etherscan source submission was rate-limited; Routescan and Blockscout verification jobs were created, but their final statuses have not yet been checked.",
+    "Etherscan source submissions were rate-limited by the daily submission limit.",
+    "Routescan reports Pass - Verified for both contracts; Blockscout reports Fail - Unable to verify for both contracts.",
     "No BNB Mainnet or Solana Mainnet production deployment is recorded."
   ]
 }
