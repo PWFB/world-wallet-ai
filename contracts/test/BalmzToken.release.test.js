@@ -40,7 +40,7 @@ describe("BALMZ EVM fixed-supply deployment", function () {
       expect(vestingAddress).not.to.equal(ethers.ZeroAddress);
       const vesting = await ethers.getContractAt("BalmzReserveVesting", vestingAddress);
       expect(await vesting.token()).to.equal(await token.getAddress());
-      expect(await vesting.beneficiary()).to.equal(RESERVE_RECIPIENT);
+      expect((await vesting.beneficiary()).toLowerCase()).to.equal(RESERVE_RECIPIENT);
       expect(await vesting.totalAllocation()).to.equal(BILLION);
       expect(await vesting.released()).to.equal(0n);
       expect(await token.balanceOf(vestingAddress)).to.equal(BILLION);
