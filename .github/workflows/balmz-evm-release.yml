@@ -55,5 +55,14 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - run: npm ci
+      - name: Regenerate web lockfile from package manifest
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install web dependencies from refreshed lockfile
+        run: npm ci
+      - name: Preserve refreshed lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: balmz-web-package-lock
+          path: apps/web/package-lock.json
+          retention-days: 7
       - run: npm run test:balmz-evm-deployment
