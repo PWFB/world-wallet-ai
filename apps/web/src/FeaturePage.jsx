@@ -662,7 +662,9 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
         )
       );
       let ownershipVerified = Boolean(savedAddress?.ownership_verified);
-      if (["ethereum", "sepolia", "bnb", "polygon"].includes(network)) {
+      // Reuse the backend's persisted ownership proof. Do not prompt OKX to sign again
+      // when this exact wallet address is already verified for this World Wallet account.
+      if (!ownershipVerified && ["ethereum", "sepolia", "bnb", "polygon"].includes(network)) {
         const provider = externalProvider || window.ethereum || window.coinbaseWalletExtension;
         if (provider?.request) {
           try {
