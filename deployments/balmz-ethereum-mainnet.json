@@ -1,0 +1,74 @@
+{
+  "asset": "BALMZ Token",
+  "symbol": "BALMZ",
+  "network": "Ethereum Mainnet",
+  "chainId": 1,
+  "decimals": 18,
+  "tokenAddress": "0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40",
+  "deployment": {
+    "transactionHash": "0x3870987a8ad5dbdd4c18ada299ff6f91f11684792e3ada34c1c45fd78467d4e0",
+    "blockNumber": 26536127,
+    "receiptStatus": 1,
+    "confirmationsObserved": 2,
+    "gasUsed": "1691066",
+    "deployer": "0xBbDb482aE0895e496676eC84501d2945a404FF2C",
+    "observedAt": "2026-12-01T15:21:59Z"
+  },
+  "supplyVerification": {
+    "totalSupply": "11000000000",
+    "deployerBalance": "10000000000",
+    "reserveVestingBalance": "1000000000",
+    "reserveReleased": "0",
+    "status": "verified_by_owner_supplied_rpc_output"
+  },
+  "reserveVesting": {
+    "address": "0xF3B2D104138f5087B1CB3cdc56688cD13994E896",
+    "tokenAddress": "0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40",
+    "beneficiary": "0xBbDb482aE0895e496676eC84501d2945a404FF2C",
+    "allocation": "1000000000",
+    "balance": "1000000000",
+    "released": "0",
+    "startTimestamp": 1796138519,
+    "startUtc": "2026-12-01T15:21:59Z",
+    "cliffTimestamp": 1827674519,
+    "cliffUtc": "2027-12-01T15:21:59Z",
+    "cliffDays": 365,
+    "vestingEndTimestamp": 1922282519,
+    "vestingEndUtc": "2030-11-30T15:21:59Z",
+    "postCliffVestingDays": 1095,
+    "status": "verified_by_owner_supplied_rpc_output"
+  },
+  "sourceVerification": {
+    "provider": "Sourcify",
+    "verificationId": "d9f906a7-1ae1-43c0-93f3-9f1c8a827809",
+    "status": "exact_match",
+    "creationBytecodeMatch": "exact_match",
+    "runtimeBytecodeMatch": "exact_match",
+    "verifiedAt": "2026-12-01T15:47:56Z",
+    "explorerVerification": {
+      "etherscan": "rate_limited_daily_submission_limit",
+      "routescanJobId": "9087012c-a1cc-51d9-95ee-62a44fa08c34",
+      "routescanStatus": "pending_external_job_status_check",
+      "routescanUrl": "https://routescan.io/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40?chainid=1",
+      "blockscoutJobId": "62c857a4cdeb5b243b35df2a072c3cc18b5d4f406b0eec2c",
+      "blockscoutStatus": "pending_external_job_status_check",
+      "blockscoutUrl": "https://eth.blockscout.com/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40"
+    },
+    "vestingSourceVerification": "not_yet_submitted"
+  },
+  "releaseStatus": {
+    "ethereumDeployment": "verified",
+    "bnbDeployment": "pending",
+    "solanaMainnetMint": "pending",
+    "global31BReconciliation": "partial_deployment",
+    "presalePaymentAndDelivery": "closed",
+    "publicLaunch": "not_authorized"
+  },
+  "evidenceLimitations": [
+    "This record is based on command output supplied by the project owner; it is not an independent RPC session performed by the repository maintainer.",
+    "No block hash or independent second-RPC result is included.",
+    "The reserve vesting source has not yet been separately submitted to Sourcify.",
+    "Etherscan source submission was rate-limited; Routescan and Blockscout verification jobs were created, but their final statuses have not yet been checked.",
+    "No BNB Mainnet or Solana Mainnet production deployment is recorded."
+  ]
+}
