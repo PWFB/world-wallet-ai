@@ -1,0 +1,59 @@
+name: BALMZ EVM release checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "contracts/**"
+      - "apps/web/src/balmz-evm-wallet-deployment.js"
+      - "apps/web/src/balmz-evm-wallet-deployment.test.js"
+      - "apps/web/package.json"
+      - ".github/workflows/balmz-evm-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract-build-and-manifest:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - run: npm ci
+      - run: HARDHAT_CHAIN_ID=31337 npm test
+      - run: HARDHAT_CHAIN_ID=56 npm test
+      - run: npm run release:artifact
+      - name: Upload compiled artifacts and integrity manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: balmz-evm-release-artifacts
+          path: |
+            contracts/artifacts/contracts/BalmzToken.sol/BalmzToken.json
+            contracts/artifacts/contracts/BalmzReserveVesting.sol/BalmzReserveVesting.json
+            contracts/artifacts/balmz-release-manifest.json
+            contracts/artifacts/build-info/*.json
+          if-no-files-found: error
+          retention-days: 14
+
+  wallet-helper-regression:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run test:balmz-evm-deployment
