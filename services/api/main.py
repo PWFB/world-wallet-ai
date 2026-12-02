@@ -9208,6 +9208,11 @@ def reserve_asset(conn,user,symbol: str,amount: Decimal):
 @app.post("/api/v1/transfers")
 def transfer(request: TransferRequest,user: dict = Depends(current_user)):
     symbol,network=validate_asset_network(request.asset,request.network)
+    if symbol == "BALMZ" and network == "bnb":
+        raise HTTPException(
+            status_code=400,
+            detail="BNB Chain BALMZ is read-only. Transfers and withdrawals are disabled until network-specific reservation and settlement accounting are enabled.",
+        )
     if not valid_destination_for_network(request.recipient,network):
         raise HTTPException(status_code=400,detail="Invalid recipient address for selected network")
     source_address=(request.source_address or "").strip() or wallet_network_address(user,network)
@@ -9261,6 +9266,11 @@ def transfer(request: TransferRequest,user: dict = Depends(current_user)):
 @app.post("/api/v1/withdrawals")
 def withdrawal(request: WithdrawalRequest,user: dict = Depends(current_user)):
     symbol,network=validate_asset_network(request.asset,request.network)
+    if symbol == "BALMZ" and network == "bnb":
+        raise HTTPException(
+            status_code=400,
+            detail="BNB Chain BALMZ is read-only. Transfers and withdrawals are disabled until network-specific reservation and settlement accounting are enabled.",
+        )
     if not valid_destination_for_network(request.destination,network):
         raise HTTPException(status_code=400,detail="Invalid destination address for selected network")
     source_address=(request.source_address or "").strip() or wallet_network_address(user,network)
@@ -10026,6 +10036,11 @@ def settle_transaction(request: TransactionSettleRequest,user: dict = Depends(cu
         if not row:
             raise HTTPException(status_code=404,detail="Transaction not found")
         txid,symbol,amount,status,destination,network,existing_hash,source_address,transaction_type,transaction_reference=row
+        if symbol == "BALMZ" and network == "bnb":
+            raise HTTPException(
+                status_code=409,
+                detail="BNB Chain BALMZ is read-only. Settlement is disabled until network-specific reservation and accounting are enabled.",
+            )
         if status in {"confirmed","settled"}:
             return {"status":"confirmed","transaction_id":txid,"reference":transaction_reference,"tx_hash":existing_hash,"replayed":True}
         if status == "cancelled":
@@ -10141,9 +10156,14 @@ def cancel_transaction(request: TransactionCancelRequest,user: dict = Depends(cu
         if not initial: raise HTTPException(status_code=404,detail="Transaction not found")
         txid,symbol=initial
         asset=conn.execute("SELECT reserved_balance FROM assets WHERE wallet_id=%s AND symbol=%s FOR UPDATE",(user["wallet_id"],symbol)).fetchone()
-        row=conn.execute("SELECT id,asset,amount,status,tx_hash,reference FROM transactions WHERE id=%s AND wallet_id=%s FOR UPDATE",(txid,user["wallet_id"])).fetchone()
+        row=conn.execute("SELECT id,asset,amount,status,network,tx_hash,reference FROM transactions WHERE id=%s AND wallet_id=%s FOR UPDATE",(txid,user["wallet_id"])).fetchone()
         if not row: raise HTTPException(status_code=404,detail="Transaction not found")
-        txid,symbol,amount,status,tx_hash,transaction_reference=row
+        txid,symbol,amount,status,network,tx_hash,transaction_reference=row
+        if symbol == "BALMZ" and network == "bnb":
+            raise HTTPException(
+                status_code=409,
+                detail="BNB Chain BALMZ is read-only. Cancellation cannot release a shared BALMZ reservation.",
+            )
         if status not in {"pending","pending_review"} or tx_hash: raise HTTPException(status_code=409,detail="Only unbroadcast pending requests can be cancelled")
         hold=-Decimal(amount)
         if not asset or Decimal(asset[0] or 0)<hold: raise HTTPException(status_code=409,detail="Reservation state is inconsistent; manual review required")

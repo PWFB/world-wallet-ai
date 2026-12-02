@@ -2502,6 +2502,7 @@ function App() {
           const coin = walletCoinCatalogWithRegistry.find(c => c.symbol === selectedCoin);
           const live = assets.find(a => a.symbol === selectedCoin);
           const contractBasedBalmz = selectedCoin === "BALMZ" || selectedCoin === "BALMZ-BNB" || selectedCoin === "BALMZ-SEP" || selectedCoin === "BALMZ-SOL";
+          const isBnbBalmz = selectedCoin === "BALMZ-BNB";
           const verifiedAsset = verifiedBalancesByAsset.get(String(selectedCoin || "").toUpperCase());
           const balanceKnown = Boolean(verifiedAsset);
           const balance = balanceKnown ? Number(verifiedAsset.available_balance) : null;
@@ -2525,7 +2526,7 @@ function App() {
               </div>
               <div className="page-actions">
                 <button className="secondary" onClick={() => { setActive("Receive"); setSelectedCoin(null); }}>Receive</button>
-                <button className="primary" onClick={() => { setActive("Send"); setSelectedCoin(null); }}>Send</button>
+                {!isBnbBalmz && <button className="primary" onClick={() => { setActive("Send"); setSelectedCoin(null); }}>Send</button>}
               </div>
             </div>
             <div className="coin-detail-grid">
@@ -2572,8 +2573,8 @@ function App() {
             </article>
             <div className="coin-action-grid">
               <button onClick={() => { setActive("Receive"); setSelectedCoin(null); }}>Receive</button>
-              <button onClick={() => { setActive("Send"); setSelectedCoin(null); }}>Send</button>
-              <button onClick={() => { setActive("Swap"); setSelectedCoin(null); }}>Swap</button>
+              {!isBnbBalmz && <button onClick={() => { setActive("Send"); setSelectedCoin(null); }}>Send</button>}
+              {!isBnbBalmz && <button onClick={() => { setActive("Swap"); setSelectedCoin(null); }}>Swap</button>}
             </div>
             <article className="panel coin-trading-panel">
               <div className="panel-head"><div><h2>{selectedCoin} trading card</h2><span>Asset-specific market and execution details</span></div><span className="coin-trading-status">{price > 0 ? "Quote available" : "Quote unavailable"}</span></div>
@@ -2600,9 +2601,10 @@ function App() {
               {selectedCoin === "BALMZ" && Number(marketPrices.ETH?.usd) > 0 && <div className="balmz-eth-reference"><b>ETH reference price: {money(Number(marketPrices.ETH.usd))}</b><span>This is the current ETH market price for reference only. It is not a BALMZ token price or valuation.</span></div>}
               <div className="coin-trading-actions">
                 <button className="secondary" onClick={() => { setActive("Receive"); setSelectedCoin(null); }}>Receive {selectedCoin}</button>
-                <button className="secondary" onClick={() => { setActive("Send"); setSelectedCoin(null); }}>Send {selectedCoin}</button>
-                <button className="primary" onClick={() => { setActive("Swap"); setSelectedCoin(null); }}>Open swap desk</button>
+                {!isBnbBalmz && <button className="secondary" onClick={() => { setActive("Send"); setSelectedCoin(null); }}>Send {selectedCoin}</button>}
+                {!isBnbBalmz && <button className="primary" onClick={() => { setActive("Swap"); setSelectedCoin(null); }}>Open swap desk</button>}
               </div>
+              {isBnbBalmz && <p className="coin-detail-note">BNB Chain BALMZ is read-only. Sending, conversion and trading are disabled until BNB-specific contract verification and network-specific accounting are enabled.</p>}
               <p className="coin-trading-disclaimer">Execution requires a supported connected wallet, correct network, sufficient gas, and explicit wallet approval. A price quote alone does not execute a trade.</p>
             </article>
             <article className="panel">
