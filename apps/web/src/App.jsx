@@ -818,8 +818,8 @@ function App() {
     const params = new URLSearchParams(window.location.search);
     if (params.has("token") || params.has("password_reset") || params.has("error")) return true;
     try {
-      return localStorage.getItem(EXPLICIT_LOGOUT_KEY) === "1" || sessionStorage.getItem("world_wallet_show_login") === "1";
-    } catch { return false; }
+      return localStorage.getItem(EXPLICIT_LOGOUT_KEY) === "1" || sessionStorage.getItem("world_wallet_show_login") === "1" || true;
+    } catch { return true; }
   });
   const [loginError, setLoginError] = useState("");
   const [authMethod, setAuthMethod] = useState("email");
@@ -2121,19 +2121,6 @@ function App() {
     setActive(page);
     setRootSearch("");
     setMobileMenuOpen(false);
-  }
-
-  if (authRestoring && !accessToken && !pinGateOpen) {
-    return (
-      <div className="ww-auth-shell ww-auth-restoring">
-        <div className="ww-auth-glow ww-auth-glow-a" /><div className="ww-auth-glow ww-auth-glow-b" />
-        <div className="ww-auth-restoring-card">
-          <img src="/world-wallet-ai-logo.svg" alt="" />
-          <b>WORLD WALLET <em>AI</em></b>
-          <span>Restoring secure wallet session…</span>
-        </div>
-      </div>
-    );
   }
 
   if (pinGateOpen) {
