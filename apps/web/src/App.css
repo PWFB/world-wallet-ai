@@ -1100,6 +1100,19 @@
 .market-price-name small,.market-price-value small{font-size:9px;color:#71839d;overflow-wrap:anywhere}
 .market-price-value{margin-left:auto;text-align:right}
 .market-price-value b{font-size:11px;overflow-wrap:anywhere}
+.market-price-value .market-price-meta{max-width:100%;color:#91a1b9;font-size:8px;line-height:1.35}
+.balmz-allocation-panel{margin:12px 0}
+.balmz-allocation-overview{display:flex;align-items:center;gap:22px;padding:14px 4px}
+.balmz-allocation-donut{position:relative;display:grid;place-items:center;flex:0 0 142px;width:142px;height:142px;border-radius:50%;background:conic-gradient(#ff7a18 0 35.4839%,#35d7f4 35.4839% 67.7419%,#d8b65b 67.7419% 100%)}
+.balmz-allocation-donut:before{content:"";position:absolute;inset:23px;border-radius:50%;background:#0c1729}
+.balmz-allocation-donut>span{position:relative;display:flex;flex-direction:column;align-items:center;font-size:23px;font-weight:800;color:#f5f7fb}
+.balmz-allocation-donut small{margin-top:2px;font-size:9px;font-weight:500;color:#91a1b9}
+.balmz-allocation-legend{display:grid;gap:12px;min-width:0;flex:1}
+.balmz-allocation-legend>div{display:flex;align-items:center;gap:9px;min-width:0}
+.balmz-allocation-legend i{display:block;flex:0 0 10px;width:10px;height:10px;border-radius:3px}
+.balmz-allocation-legend i.ethereum{background:#ff7a18}.balmz-allocation-legend i.bnb{background:#35d7f4}.balmz-allocation-legend i.solana{background:#d8b65b}
+.balmz-allocation-legend span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.balmz-allocation-legend b{font-size:11px;color:#edf2fa}.balmz-allocation-legend small{font-size:9px;color:#91a1b9;line-height:1.4}
 .market-price-error{margin:8px 0 12px;padding:10px 12px;border:1px solid #713b48;border-radius:8px;background:#301622;color:#ffb8c0;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
 .mobile-menu-scrim{display:none}
 @media(max-width:760px){
@@ -1111,6 +1124,8 @@
   .market-price-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .market-price-item{padding:9px;gap:6px}
   .market-price-item .asset-icon{width:26px;height:26px;flex-basis:26px}
+  .balmz-allocation-overview{gap:14px}.balmz-allocation-donut{flex-basis:118px;width:118px;height:118px}.balmz-allocation-donut:before{inset:19px}.balmz-allocation-donut>span{font-size:19px}
+  .balmz-allocation-legend{gap:9px}.balmz-allocation-legend b{font-size:10px}.balmz-allocation-legend small{font-size:8px}
   .market-price-name small{display:none}
 }
 @media(max-width:390px){

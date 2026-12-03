@@ -96,6 +96,7 @@ function AssetIcon({ symbol, fallback = "•", logoUrl: registryLogoUrl = "" }) 
 }
 
 const money = value => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "Unavailable" : `${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const compactUsd = value => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "Unavailable" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 }).format(Number(value));
 const number = value => Number(value || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 4 });
 
 const DASHBOARD_BOOTSTRAP_REQUEST_TIMEOUT_MS = 20000;
@@ -2584,6 +2585,8 @@ function App() {
                 <div><small>{isSolanaDevnetBalmz ? "SOL reference 24-hour movement" : "24-hour movement"}</small><b className={change == null ? "neutral" : Number(change) >= 0 ? "positive" : "negative"}>{change == null ? "—" : (Number(change) >= 0 ? "+" : "") + Number(change).toFixed(2) + "%"}</b><span>{isSolanaDevnetBalmz ? "SOL market movement only; not BALMZ movement" : "Market-data provider quote"}</span></div>
                 <div><small>Available balance</small><b>{balanceKnown ? number(balance) + " " + selectedCoin : "Unavailable"}</b><span>{contractBasedBalmz && !coin?.registry?.contract_address ? "Contract deployment pending; no on-chain balance can be read yet" : live?.price_available === false || value == null ? "Wallet valuation unavailable" : `${money(value)} reported value`}</span></div>
                 <div><small>Network / execution</small><b>{coin?.status || "Network not configured"}</b><span>Review network and fee before signing</span></div>
+                <div><small>Market cap</small><b>{compactUsd(marketPrices[selectedCoin]?.usd_market_cap)}</b><span>{selectedCoin === "BALMZ" || selectedCoin.startsWith("BALMZ-") ? "Unavailable until a verified market listing exists" : "Provider-reported market-cap metric"}</span></div>
+                <div><small>24h trading volume</small><b>{compactUsd(marketPrices[selectedCoin]?.usd_24h_vol)}</b><span>{selectedCoin === "BALMZ" || selectedCoin.startsWith("BALMZ-") ? "No verified BALMZ trading pair or volume" : "Provider-reported spot-market volume"}</span></div>
               </div>
               <div className="coin-history-chart-panel" aria-label={selectedCoin + " 24-hour price chart"}>
                 <div className="coin-history-chart-heading"><div><h3>{isSolanaDevnetBalmz ? "SOL reference price movement" : "24-hour price movement"}</h3><p>{isSolanaDevnetBalmz ? "Verified SOL market history · USD · not a BALMZ quote" : "Verified market history · USD"}</p></div><span className={change == null ? "neutral" : Number(change) >= 0 ? "positive" : "negative"}>{change == null ? "No movement data" : (Number(change) >= 0 ? "▲ " : "▼ ") + Math.abs(Number(change)).toFixed(2) + "% over 24h"}</span></div>
@@ -2597,6 +2600,17 @@ function App() {
                     return <><svg className={"coin-history-chart " + (trendUp ? "trend-up" : "trend-down")} viewBox="0 0 400 120" role="img" aria-label={selectedCoin + " price " + (trendUp ? "trending up" : "trending down") + " over 24 hours"}><line x1="4" y1="16" x2="396" y2="16"/><line x1="4" y1="64" x2="396" y2="64"/><line x1="4" y1="112" x2="396" y2="112"/><path d={path}/></svg><div className="coin-history-chart-footer"><span>24h low {money(min)}</span><b className={trendUp ? "positive" : "negative"}>{trendUp ? "▲" : "▼"} {first > 0 && Number.isFinite((last-first)/first*100) ? ((last-first)/first*100).toFixed(2) : "—"}{first > 0 ? "%" : ""}</b><span>24h high {money(max)}</span></div></>;
                   })()
                   : <div className="coin-history-chart-empty">{selectedCoin === "BALMZ" || selectedCoin === "BALMZ-SEP" ? "No verified market chart exists for this token yet. Sepolia is a test network and does not imply a USD market price." : isSolanaDevnetBalmz ? (coinPriceHistoryError || "Verified SOL reference history is currently unavailable; no BALMZ market history is implied.") : coinPriceHistoryError || "No verified price history is available right now."}</div>}
+              </div>
+              <div className="coin-history-chart-panel" aria-label={selectedCoin + " 24-hour market-cap chart"}>
+                <div className="coin-history-chart-heading"><div><h3>{selectedCoin === "BALMZ-SOL-DEVNET" ? "SOL reference market-cap movement" : "24-hour market-cap movement"}</h3><p>{selectedCoin === "BALMZ-SOL-DEVNET" ? "SOL market data only · not BALMZ market capitalization" : "Provider-reported market capitalization · USD · not token allocation"}</p></div><span className="neutral">{selectedCoin === "BALMZ-SOL-DEVNET" ? "SOL reference" : "Market data"}</span></div>
+                {coinPriceHistory.length > 1 && coinPriceHistory.every(point => Number.isFinite(Number(point.market_cap)) && Number(point.market_cap) > 0) ? (() => {
+                  const values = coinPriceHistory.map(point => Number(point.market_cap));
+                  const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+                  const coords = values.map((value, index) => ({ x: 4 + index * 392 / Math.max(values.length - 1, 1), y: 112 - ((value - min) / span) * 96 }));
+                  const path = coords.map((point, index) => (index ? "L" : "M") + point.x.toFixed(2) + " " + point.y.toFixed(2)).join(" ");
+                  const first = values[0], last = values[values.length - 1], trendUp = last >= first;
+                  return <><svg className={"coin-history-chart " + (trendUp ? "trend-up" : "trend-down")} viewBox="0 0 400 120" role="img" aria-label={selectedCoin + " market capitalization " + (trendUp ? "increased" : "decreased") + " over 24 hours"}><line x1="4" y1="16" x2="396" y2="16"/><line x1="4" y1="64" x2="396" y2="64"/><line x1="4" y1="112" x2="396" y2="112"/><path d={path}/></svg><div className="coin-history-chart-footer"><span>24h low {compactUsd(min)}</span><b className={trendUp ? "positive" : "negative"}>{trendUp ? "▲" : "▼"} {first > 0 ? (((last-first)/first)*100).toFixed(2) : "—"}{first > 0 ? "%" : ""}</b><span>24h high {compactUsd(max)}</span></div></>;
+                })() : <div className="coin-history-chart-empty">{selectedCoin.startsWith("BALMZ") && selectedCoin !== "BALMZ-SOL-DEVNET" ? "No BALMZ market-cap chart exists because there is no verified live market listing. The planned allocation graphic is not market capitalization." : selectedCoin === "BALMZ-SOL-DEVNET" ? "SOL market-cap reference history is unavailable right now; no BALMZ market capitalization is implied." : coinPriceHistoryError || "Market-cap history is not available from the provider for this asset right now."}</div>}
               </div>
               {selectedCoin === "BALMZ" && Number(marketPrices.ETH?.usd) > 0 && <div className="balmz-eth-reference"><b>ETH reference price: {money(Number(marketPrices.ETH.usd))}</b><span>This is the current ETH market price for reference only. It is not a BALMZ token price or valuation.</span></div>}
               <div className="coin-trading-actions">
@@ -2713,11 +2727,24 @@ function App() {
                   return <div className="market-price-item market-price-action" key={symbol} role="group" tabIndex={0} onClick={() => setSelectedCoin(symbol)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedCoin(symbol); } }}>
                     <AssetIcon symbol={symbol} fallback={coin.icon || "•"} />
                     <div className="market-price-name"><b>{symbol}</b><small>{symbol === "BALMZ" ? "World Wallet token" : coin.name || symbol}</small></div>
-                    <div className="market-price-value"><b>{hasPrice ? money(Number(quote.usd)) : symbol === "BALMZ" ? "Not listed" : marketPricesLoading && !marketPricesUpdatedAt ? "Loading…" : "Unavailable"}</b><small className={change == null ? "neutral" : change >= 0 ? "positive" : "negative"}>{change == null ? (symbol === "BALMZ" ? "No verified quote" : "24h change unavailable") : (change >= 0 ? "+" : "") + change.toFixed(2) + "% · 24h"}</small></div>
+                    <div className="market-price-value"><b>{hasPrice ? money(Number(quote.usd)) : symbol === "BALMZ" ? "Not listed" : marketPricesLoading && !marketPricesUpdatedAt ? "Loading…" : "Unavailable"}</b><small className={change == null ? "neutral" : change >= 0 ? "positive" : "negative"}>{change == null ? (symbol === "BALMZ" ? "No verified quote" : "24h change unavailable") : (change >= 0 ? "+" : "") + change.toFixed(2) + "% · 24h"}</small><small className="market-price-meta">{symbol === "BALMZ" ? "Market cap & 24h volume unavailable · no verified market" : "MCap " + compactUsd(quote.usd_market_cap) + " · Vol " + compactUsd(quote.usd_24h_vol)}</small></div>
                   </div>;
                 })}
               </div>
               <div className="coin-catalog-note">{marketPricesUpdatedAt ? "Last updated " + marketPricesUpdatedAt.toLocaleTimeString() : "Waiting for the first successful market response."} · BALMZ is intentionally unpriced until a verified market quote exists.</div>
+            </article>
+
+            <article className="panel balmz-allocation-panel">
+              <div className="panel-head"><div><h2>BALMZ planned allocation</h2><span>31,000,000,000-token policy breakdown · not market cap or circulating supply</span></div><span className="coin-trading-status">Planned</span></div>
+              <div className="balmz-allocation-overview">
+                <div className="balmz-allocation-donut" role="img" aria-label="Planned allocation: Ethereum 11 billion, BNB Chain 10 billion, Solana 10 billion BALMZ"><span>31B<small>allocation target</small></span></div>
+                <div className="balmz-allocation-legend">
+                  <div><i className="ethereum" /><span><b>Ethereum Mainnet</b><small>11B BALMZ · 35.48% (includes 1B reserve)</small></span></div>
+                  <div><i className="bnb" /><span><b>BNB Chain Mainnet</b><small>10B BALMZ · 32.26%</small></span></div>
+                  <div><i className="solana" /><span><b>Solana Mainnet</b><small>10B BALMZ · 32.26% (includes 1B presale tranche)</small></span></div>
+                </div>
+              </div>
+              <p className="coin-catalog-note">This chart shows approved allocation targets only. It does not prove deployment, balances, circulating supply, market value, or liquidity. Ethereum reserve and Solana presale portions are already included above.</p>
             </article>
 
             <div className="dashboard-grid">

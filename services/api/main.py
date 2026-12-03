@@ -5445,7 +5445,7 @@ def _coinbase_spot_price_fallback():
         value = float(amount) if amount is not None else None
         if value is None or value <= 0:
             return symbol, None
-        return symbol, {"usd": value, "usd_24h_change": None, "listed": True}
+        return symbol, {"usd": value, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": True}
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = {pool.submit(fetch, symbol, product): symbol for symbol, product in pairs.items()}
@@ -5453,18 +5453,18 @@ def _coinbase_spot_price_fallback():
             symbol = futures[future]
             try:
                 key, quote = future.result()
-                prices[key] = quote or {"usd": None, "usd_24h_change": None, "listed": False}
+                prices[key] = quote or {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False}
             except Exception as exc:
                 logger.info("Coinbase spot fallback unavailable: asset=%s error_type=%s",
                             symbol, type(exc).__name__)
-                prices[symbol] = {"usd": None, "usd_24h_change": None, "listed": False}
+                prices[symbol] = {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False}
 
-    prices["USDT-BNB"] = dict(prices.get("USDT", {"usd": None, "usd_24h_change": None, "listed": False}))
+    prices["USDT-BNB"] = dict(prices.get("USDT", {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False}))
     prices["BALMZ"] = {
-        "usd": None, "usd_24h_change": None, "listed": False,
+        "usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False,
         "eth_reference_usd": prices.get("ETH", {}).get("usd"),
     }
-    prices["BALMZ-SEP"] = {"usd": None, "usd_24h_change": None, "listed": False}
+    prices["BALMZ-SEP"] = {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False}
     if not any(item.get("listed") and item.get("usd") is not None for item in prices.values()):
         return None
     return {
@@ -6657,6 +6657,8 @@ def market_prices():
                     "ids": ",".join(coin_ids.values()),
                     "vs_currencies": "usd",
                     "include_24hr_change": "true",
+                    "include_market_cap": "true",
+                    "include_24hr_vol": "true",
                 },
                 headers=coingecko_headers(api_key, base_url),
                 timeout=httpx.Timeout(8.0, connect=3.0),
@@ -6685,14 +6687,16 @@ def market_prices():
             prices[symbol] = {
                 "usd": float(usd) if usd is not None else None,
                 "usd_24h_change": float(quote["usd_24h_change"]) if quote.get("usd_24h_change") is not None else None,
+                "usd_market_cap": float(quote["usd_market_cap"]) if quote.get("usd_market_cap") is not None else None,
+                "usd_24h_vol": float(quote["usd_24h_vol"]) if quote.get("usd_24h_vol") is not None else None,
                 "listed": usd is not None,
             }
         for alias, source in (("USDT-BNB", "USDT"), ("USDC-BNB", "USDC")):
             if source in prices:
                 prices[alias] = dict(prices[source])
-        prices["BALMZ"] = {"usd": None, "usd_24h_change": None, "listed": False,
+        prices["BALMZ"] = {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False,
                            "eth_reference_usd": prices.get("ETH", {}).get("usd")}
-        prices["BALMZ-SEP"] = {"usd": None, "usd_24h_change": None, "listed": False}
+        prices["BALMZ-SEP"] = {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False}
         payload = {
             "source": "CoinGecko",
             "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -6719,7 +6723,18 @@ def market_price_history(symbol: str, days: int = 1):
         raw = response.json()
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Verified market history service unavailable") from exc
-    points = [{"timestamp":int(item[0]),"price":float(item[1])} for item in raw.get("prices",[]) if isinstance(item,list) and len(item)>=2 and item[1] is not None]
+    market_caps_by_timestamp = {int(item[0]): float(item[1]) for item in raw.get("market_caps", []) if isinstance(item, list) and len(item) >= 2 and item[1] is not None}
+    volumes_by_timestamp = {int(item[0]): float(item[1]) for item in raw.get("total_volumes", []) if isinstance(item, list) and len(item) >= 2 and item[1] is not None}
+    points = [
+        {
+            "timestamp": int(item[0]),
+            "price": float(item[1]),
+            "market_cap": market_caps_by_timestamp.get(int(item[0])),
+            "volume": volumes_by_timestamp.get(int(item[0])),
+        }
+        for item in raw.get("prices", [])
+        if isinstance(item, list) and len(item) >= 2 and item[1] is not None
+    ]
     if len(points)<2:
         raise HTTPException(status_code=503, detail="Provider returned insufficient market history")
     return {"symbol":key,"currency":"USD","days":days,"source":"CoinGecko","points":points}
