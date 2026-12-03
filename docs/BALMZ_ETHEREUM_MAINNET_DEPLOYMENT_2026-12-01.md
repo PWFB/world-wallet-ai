@@ -72,3 +72,45 @@ Do not set this variable to the reserve vesting address. Do not hardcode RPC cre
 - Presale payment/delivery, liquidity, listing, and public launch: remain closed pending all release gates and explicit approval.
 
 This record is evidence of the Ethereum deployment only. It is not an audit, a proof of treasury ownership beyond the recorded immutable beneficiary, a global supply reconciliation, or authorization to open the presale.
+
+## Independent Ethereum Mainnet RPC Evidence — 2026-12-03
+
+Read-only verification performed against Ethereum Mainnet.
+
+### Block corroboration
+
+- Chain ID: 1
+- Block number: 26547827
+- Block hash: `0x01357d5a2121b0f9be5038c8acea0662a9b0e2205c7c56632a51b8140a2da074`
+- Primary RPC: PublicNode
+- Second RPC: dRPC
+- Result: Both providers returned the same chain ID, block number and block hash.
+
+### PublicNode contract-state results
+
+Token: `0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40`
+
+Reserve vesting contract: `0xF3B2D104138f5087B1CB3cdc56688cD13994E896`
+
+- Token bytecode: 4,348 bytes
+- Vesting bytecode: 2,227 bytes
+- Total supply: 11,000,000,000 BALMZ
+- Deployer balance: 10,000,000,000 BALMZ
+- Reserve balance: 1,000,000,000 BALMZ
+- Released reserve: 0 BALMZ
+- Vesting token reference: matches the deployed token
+- Vesting beneficiary: matches the recorded beneficiary
+- Vesting start: 2026-12-01T15:21:59Z
+- Cliff: 2027-12-01T15:21:59Z
+- Vesting end: 2030-11-30T15:21:59Z
+- Total vesting allocation: 1,000,000,000 BALMZ
+
+### Verification limitations
+
+- dRPC independently corroborated the block hash, but its public endpoint rate-limited the historical contract-state queries. The second-provider balance comparison remains pending.
+- Ankr required an API key; no key was configured.
+- LlamaRPC returned HTTP 525.
+- Sourcify exact-match and Routescan verification results are recorded in the deployment manifest; they were not resubmitted during this check.
+- Blockscout verification failures and the Etherscan submission rate limit remain as previously recorded.
+
+This evidence records read-only observations. It is not a security audit, proof of global cross-chain supply reconciliation, or authorization to release reserve tokens, open presale, or initiate another deployment.
