@@ -1,9 +1,9 @@
 # BALMZ Mainnet Deployment Readiness and Execution Runbook
 
-Last reviewed: 2026-11-29  
+Last reviewed: 2026-12-03  
 Repository: `PWFB/world-wallet-ai`  
 Reviewed baseline: `ae19409193007ae0bfdd58c19ee4742a3941e0b8`  
-Decision: **DEPLOYMENT PREPARATION COMPLETE; MAINNET TRANSACTIONS NOT YET EXECUTED OR VERIFIED**
+Decision: **ETHEREUM MAINNET DEPLOYMENT RECORDED AND INDEPENDENTLY CORROBORATED; BNB/SOLANA MAINNET PENDING; GLOBAL 31B RECONCILIATION PARTIAL**
 
 This is the single execution checklist for deploying and verifying the planned BALMZ production allocations. It records what exists in GitHub, what can be run without broadcasting, what requires an owner-controlled wallet signature, and what evidence must be saved after each chain deployment.
 
@@ -13,9 +13,9 @@ A GitHub merge or Render application deployment does not deploy a blockchain tok
 
 | Chain / allocation | Target | Decimals | Production status |
 |---|---:|---:|---|
-| Ethereum Mainnet liquid distribution | 10,000,000,000 | 18 | Address and receipt not verified in this repository |
-| Ethereum Mainnet immutable reserve vesting | 1,000,000,000 | 18 | Separate vesting contract address and receipt not verified |
-| **Ethereum Mainnet total** | **11,000,000,000** | **18** | **Unverified** |
+| Ethereum Mainnet liquid distribution | 10,000,000,000 | 18 | Deployed; independent RPC balance corroboration recorded |
+| Ethereum Mainnet immutable reserve vesting | 1,000,000,000 | 18 | Deployed; Routescan/Sourcify verified; Alchemy/PublicNode balance corroboration recorded |
+| **Ethereum Mainnet total** | **11,000,000,000** | **18** | **Recorded and independently corroborated at block 26547827** |
 | BNB Chain Mainnet | 10,000,000,000 | 18 | Address and receipt not verified |
 | Solana Mainnet SPL | 10,000,000,000 | 9 | Production mint and finalized signature not recorded |
 | **Global production target** | **31,000,000,000** | — | **Not yet proven on-chain** |
@@ -40,11 +40,18 @@ Reviewed source and records on the repository default branch:
 
 The related repository `Balmasexy/Balmasexy` contains an older, separate `BALMZToken` source with a 1,000,000-token initial supply and owner-controlled mint, pause, and other administrative functions. Its deployment script writes a `deployments/balmz-<network>-<timestamp>.json` file when executed, but the expected deployment JSON files were not present at the checked paths and no committed contract address or transaction hash was found in the repository search. That legacy source is not the current 31B fixed-allocation contract and must not be treated as its deployment proof or reused as the production contract. Related repositories `Balmasexy/world-wallet-balmz`, `Balmasexy/BALMZ-wallet--hub`, and `Balmasexy/wallet-contract` did not return a matching BALMZ contract address, transaction hash, or deployment receipt in the GitHub code search performed for this review.
 
-### Existing Ethereum asset recovery — do not duplicate
+### Ethereum Mainnet deployment recovery — December 1–3 evidence supersedes the November 29 status
 
-Project-owner status confirmation (2026-11-29): **no Ethereum, BNB Mainnet, or Solana Mainnet BALMZ production token has been deployed; the only existing mint is the Solana Devnet test mint.** This owner confirmation supersedes earlier ambiguous recovery notes. Do not search for or assume an existing Ethereum production deployment, and do not run a production deploy until the relevant chain-specific review and explicit signing approval are complete.
+The earlier November 29 note stating that no Ethereum Mainnet token had been deployed is outdated. The current Ethereum deployment registry records a successful BALMZ Mainnet deployment and the December 3 independent RPC evidence update. The exact verified token and reserve vesting addresses, deployment receipt, source verification, and Alchemy/PublicNode corroboration are recorded in `deployments/balmz-ethereum-mainnet.json` and `docs/BALMZ_ETHEREUM_MAINNET_DEPLOYMENT_2026-12-01.md`.
 
-The repository search did not identify a verified BNB Mainnet contract address/receipt or a verified Solana Mainnet mint/signature. The known Solana address `HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF` is Devnet-only and must never be configured as the production mint.
+- Token: `0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40` (Ethereum chain ID 1, 18 decimals).
+- Deployment transaction: `0x3870987a8ad5dbdd4c18ada299ff6f91f11684792e3ada34c1c45fd78467d4e0`; receipt status 1; recorded deployment block 26536127.
+- Reserve vesting: `0xF3B2D104138f5087B1CB3cdc56688cD13994E896`; beneficiary/deployer `0xBbDb482aE0895e496676eC84501d2945a404FF2C`.
+- Recorded supply: 11B total, comprising 10B liquid deployer balance and 1B reserve balance; 0 reserve released.
+- Sourcify exact-match and Routescan source verification are recorded for both contracts. Blockscout verification failed and Etherscan submission was rate-limited; these limitations remain explicit.
+- Alchemy independently matched PublicNode at block 26547827 for chain ID, block hash, token/vesting bytecode sizes, total supply, deployer balance, and reserve balance. dRPC corroborated block identity only.
+
+The Ethereum evidence is now recorded and independently corroborated; it is not a security audit and does not establish BNB or Solana deployment. No verified BNB Mainnet contract/receipt or Solana Mainnet mint/finalized signature is recorded. The known Solana address `HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF` is Devnet-only and must never be configured as the production mint.
 
 ## 3. Reviewed EVM deployer and contract checks
 
@@ -57,13 +64,14 @@ The owner previously confirmed this exact address as the current OKX EVM wallet 
 ### Wallet and receipt recovery result (2026-11-29)
 
 - Recovered OKX EVM deployer: `0xBbDb482aE0895e496676ec84501d2945a404FF2C` (Ethereum chain ID 1 and BNB chain ID 56 intended).
-- No exact Ethereum BALMZ contract address, deployment transaction hash, receipt, or explorer URL was recoverable from the checked GitHub repositories or prior conversation records. The owner previously said a receipt/hash existed, but it was not present in the retrievable record.
+- Ethereum recovery is now resolved by the December 1 deployment manifest and evidence report: token `0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40`; transaction `0x3870987a8ad5dbdd4c18ada299ff6f91f11684792e3ada34c1c45fd78467d4e0`; block 26536127; receipt status 1.
+- Ethereum supply and bytecode were independently corroborated by PublicNode and Alchemy at block 26547827. Alchemy and PublicNode matched on chain ID, block hash, bytecode sizes, totalSupply, deployer balance, and reserve balance. This is an independent RPC snapshot, not an audit.
 - Recovered Solana Mainnet Phantom wallet: `7FNyayYwgfrGb3mCsRttuJUkFQgsgDtrYBhhddKS6iVN` (owner-confirmed). It is approved as mint authority, transaction fee payer, and native-SOL presale receiving address. It is an ordinary wallet, not the SPL mint account; it must remain separate from the dedicated mint and buyer distribution token account.
 - The current `contracts/scripts/deploy.js` signs with a configured local Hardhat private key; the Termux helper is Sepolia-only. Neither can be run by this review because no local signer session or owner signature is available. Do not ask the owner to disclose a private key or seed phrase.
 
-The remaining deployment action must be initiated and signed by the owner-controlled OKX wallet for EVM chains and the owner-controlled Solana wallet for Solana. A signed Mainnet transaction must be confirmed and recorded before any chain is marked deployed.
+The Ethereum deployment is already recorded; do not deploy a second Ethereum token. The remaining production deployments are BNB Chain Mainnet and Solana Mainnet. Those actions require owner-controlled wallet review/signatures, finalized receipts, and independent RPC checks before either chain is marked deployed.
 
-Ethereum expected post-deployment state:
+Ethereum recorded post-deployment state (verified snapshot):
 - `name()` = `BALMZ Token`; `symbol()` = `BALMZ`; decimals = 18.
 - `totalSupply()` = 11,000,000,000 BALMZ.
 - Approved deployer liquid balance = 10,000,000,000 BALMZ.
@@ -119,17 +127,17 @@ Create one immutable evidence record per chain. A deployment is not complete unt
 | Field | Ethereum | BNB Chain | Solana |
 |---|---|---|---|
 | Network / chain identity | Mainnet / 1 | Mainnet / 56 | Mainnet-beta genesis hash |
-| Token / mint address | Pending recovery or deployment | Pending | Pending |
-| Separate vesting address | Required | Not applicable | Not applicable |
-| Deployment tx / signature | Pending | Pending | Pending |
-| Block number / slot | Pending | Pending | Pending |
-| Finality status | Pending | Pending | Pending |
-| Observed raw supply | 11B × 10^18 | 10B × 10^18 | 10B × 10^9 |
-| Decimals | 18 | 18 | 9 |
-| Deployer / mint authority | Pending | Pending | Pending |
-| Reserve / distribution owner | Pending | Pending | Pending |
-| Explorer source / account link | Pending | Pending | Pending |
-| Independent second-RPC check | Pending | Pending | Pending |
+| Token / mint address | `0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40` | Pending | Pending |
+| Separate vesting address | `0xF3B2D104138f5087B1CB3cdc56688cD13994E896` | Not applicable | Not applicable |
+| Deployment tx / signature | `0x3870987a8ad5dbdd4c18ada299ff6f91f11684792e3ada34c1c45fd78467d4e0` | Pending | Pending |
+| Block number / slot | 26536127 (deployment); 26547827 (independent state snapshot) | Pending | Pending |
+| Finality status | Receipt status 1; 2 confirmations observed at record time | Pending | Pending |
+| Observed raw supply | 11B × 10^18 | Pending | Pending |
+| Decimals | 18 | 18 expected | 9 expected |
+| Deployer / mint authority | `0xBbDb482aE0895e496676eC84501d2945a404FF2C` | Pending | Pending |
+| Reserve / distribution owner | Vesting contract `0xF3B2D104138f5087B1CB3cdc56688cD13994E896`; beneficiary OKX EOA | Pending | Pending |
+| Explorer source / account link | [Routescan token](https://routescan.io/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40?chainid=1); [vesting](https://routescan.io/address/0xF3B2D104138f5087B1CB3cdc56688cD13994E896?chainid=1) | Pending | Pending |
+| Independent second-RPC check | Alchemy matched PublicNode at block 26547827; dRPC block-only corroboration | Pending | Pending |
 
 Never put a vesting address, wallet address, token account, Devnet mint, Sepolia contract, or token symbol lookup in the token/mint-address field.
 
@@ -161,7 +169,7 @@ The previously identified stale $7 references in the presale page, backend price
 ## 8. Final go/no-go gates
 
 ### Required before irreversible Mainnet deployment
-- [ ] Recover the earlier Ethereum receipt/hash/address and decide reuse versus new deployment.
+- [x] Recover the Ethereum deployment receipt/hash/address; reuse the recorded verified deployment and do not redeploy.
 - [ ] Confirm the approved deployer/beneficiary address in the owner-controlled wallet.
 - [ ] Review and audit the exact Solidity source/bytecode and Solana mint instruction plan.
 - [ ] Run compile, contract tests, and read-only EVM preflights on the exact release commit.
@@ -181,9 +189,9 @@ The previously identified stale $7 references in the presale page, backend price
 
 ## 9. Current decision and exact next action
 
-**Current status: not deployed/verified as a complete 31B three-chain production allocation.** This wording is deliberately precise: Ethereum remains an unresolved prior-deployment recovery item; BNB Mainnet and Solana Mainnet production evidence are absent from the checked-in registry.
+**Current status: Ethereum's 11B production allocation is deployed and independently corroborated at the recorded snapshot; BNB Mainnet and Solana Mainnet evidence remain absent; the full 31B allocation is therefore only partially deployed and not reconciled.**
 
-The immediate next action is to recover and verify the previously reported Ethereum transaction hash/address before any Ethereum deployment attempt. Then deploy only the missing approved chain assets using the reviewed scripts and wallet-signing flow, recording each finalized receipt and independently verifying supply. No token deployment transaction has been broadcast by this documentation review.
+Do not initiate another Ethereum deployment. The next actions are to complete the BNB Chain source/preflight review and owner-controlled deployment, then prepare and owner-sign the Solana Mainnet mint transaction. After each transaction, record the finalized receipt/signature and independent two-provider supply, authority, and wallet-account evidence. Keep presale and public launch closed until all three chains reconcile exactly to 31B and every release gate passes.
 
 Never send a private key, seed phrase, wallet PIN, or OTP to ChatGPT or commit it to GitHub. A public address and a transaction hash are sufficient for independent read-only verification.
 

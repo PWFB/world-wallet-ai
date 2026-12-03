@@ -91,10 +91,46 @@
     "publicLaunch": "not_authorized"
   },
   "evidenceLimitations": [
-    "This record is based on command output supplied by the project owner; it is not an independent RPC session performed by the repository maintainer.",
-    "No block hash or independent second-RPC result is included.",
-    "Etherscan source submissions were rate-limited by the daily submission limit.",
-    "Routescan reports Pass - Verified for both contracts; Blockscout reports Fail - Unable to verify for both contracts.",
-    "No BNB Mainnet or Solana Mainnet production deployment is recorded."
-  ]
+    "Deployment and original supply records include project-owner-supplied RPC output.",
+    "PublicNode independently returned the recorded token and vesting contract state at the checked block.",
+    "Ankr required an API key; LlamaRPC returned HTTP 525.",
+    "Sourcify exact-match and Routescan verification results are recorded; Blockscout verification failed and Etherscan submission was rate-limited.",
+    "No BNB Mainnet or Solana Mainnet production deployment is recorded.",
+    "Alchemy independently matched PublicNode contract bytecode sizes, total supply, deployer balance, and reserve balance at block 26547827; the Alchemy credential was injected by the Render-independent Vercel Production environment for this read-only check."
+  ],
+  "rpcEvidence": {
+    "observedAt": "2026-12-03",
+    "chainId": 1,
+    "blockNumber": 26547827,
+    "blockHash": "0x01357d5a2121b0f9be5038c8acea0662a9b0e2205c7c56632a51b8140a2da074",
+    "blockCorroboration": {
+      "providers": [
+        "PublicNode",
+        "dRPC"
+      ],
+      "result": "matching_chain_id_block_number_and_block_hash"
+    },
+    "contractState": {
+      "provider": "PublicNode",
+      "tokenAddress": "0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40",
+      "vestingAddress": "0xF3B2D104138f5087B1CB3cdc56688cD13994E896",
+      "tokenBytecodeBytes": 4348,
+      "vestingBytecodeBytes": 2227,
+      "totalSupply": "11000000000",
+      "deployerBalance": "10000000000",
+      "reserveBalance": "1000000000",
+      "reserveReleased": "0",
+      "vestingTokenMatches": true,
+      "vestingBeneficiaryMatches": true,
+      "secondProviderBalanceComparison": "matching_publicnode_at_same_block",
+      "secondProvider": "Alchemy",
+      "secondProviderBlockNumber": 26547827,
+      "secondProviderBlockHash": "0x01357d5a2121b0f9be5038c8acea0662a9b0e2205c7c56632a51b8140a2da074",
+      "secondProviderTokenBytecodeBytes": 4348,
+      "secondProviderVestingBytecodeBytes": 2227,
+      "secondProviderTotalSupply": "11000000000",
+      "secondProviderDeployerBalance": "10000000000",
+      "secondProviderReserveBalance": "1000000000"
+    }
+  }
 }
