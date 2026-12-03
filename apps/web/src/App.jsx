@@ -99,6 +99,19 @@ const money = value => value === null || value === undefined || value === "" || 
 const compactUsd = value => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "Unavailable" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 }).format(Number(value));
 const number = value => Number(value || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 4 });
 
+function walletAssetAvailabilityLabel(coin, reportNote, verificationBusy) {
+  if (verificationBusy) return "Checking verified on-chain balance…";
+  const status = String(coin?.registry?.status || "").toLowerCase();
+  if (status === "pending_contract") return "Token contract pending deployment/verification";
+  if (status === "catalog_only") return "Catalog entry only · production contract not verified";
+  if (coin?.symbol === "BALMZ-SOL") return "Solana Mainnet mint not registered or verified";
+  if (coin?.symbol === "BALMZ-BNB") return "BNB Mainnet contract not registered or verified";
+  if (coin?.symbol === "BALMZ") return "Ethereum Mainnet contract not registered or verified";
+  if (reportNote) return reportNote;
+  if (!coin?.connected) return "Connect and verify a wallet address on this network";
+  return "No verified on-chain balance returned yet";
+}
+
 const DASHBOARD_BOOTSTRAP_REQUEST_TIMEOUT_MS = 20000;
 
 async function fetchDashboardBootstrapWithTimeout(url, options = {}, description = "Dashboard request") {
@@ -2635,12 +2648,12 @@ function App() {
               </article>
               <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setActive("Transactions"))}><span>Total received</span><strong>{walletReceivedText}</strong><b className="neutral">{walletReceivedStatus}</b><div className="stat-source">{walletReceivedSource}</div></article>
               <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setActive("Transactions"))}><span>Total sent</span><strong>{walletSentText}</strong><b className="neutral">{walletSentStatus} · {activity.length} recent transactions</b><div className="stat-source">{walletSentSource}</div></article>
-              <article className="stat-card balmz-balance-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("BALMZ"))}><span>BALMZ · Ethereum Mainnet</span><strong>{verifiedBalancesByAsset.has("BALMZ") ? number(verifiedBalancesByAsset.get("BALMZ").available_balance) : "Unavailable"} <small>BALMZ</small></strong><b className="neutral">{verifiedBalancesByAsset.get("BALMZ")?.status || "No verified Mainnet contract/address balance"}</b><div className="stat-source">Ethereum Mainnet only · based on the ownership-verified ERC-20 contract balance.</div></article>
-              <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("BALMZ-BNB"))}><span>BALMZ · BNB Chain Mainnet</span><strong>{verifiedBalancesByAsset.has("BALMZ-BNB") ? number(verifiedBalancesByAsset.get("BALMZ-BNB").available_balance) : "Unavailable"} <small>BALMZ-BNB</small></strong><b className="neutral">{verifiedBalancesByAsset.get("BALMZ-BNB")?.status || "No verified BNB Mainnet contract/address balance"}</b></article>
-              <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("BALMZ-SOL"))}><span>BALMZ · Solana Mainnet</span><strong>{verifiedBalancesByAsset.has("BALMZ-SOL") ? number(verifiedBalancesByAsset.get("BALMZ-SOL").available_balance) : "Unavailable"} <small>BALMZ-SOL</small></strong><b className="neutral">{verifiedBalancesByAsset.get("BALMZ-SOL")?.status || "Mainnet mint or address not verified"}</b></article>
-              <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("BALMZ-SEP"))}><span>BALMZ · Ethereum Sepolia (testnet)</span><strong>Unavailable <small>BALMZ-SEP</small></strong><b className="neutral">Testnet balance is not included in this Mainnet verification report.</b></article>
-              <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("BALMZ-SOL-DEVNET"))}><span>BALMZ · Solana Devnet (testnet)</span><strong>Unavailable <small>BALMZ-SOL-DEVNET</small></strong><b className="neutral">Testnet balance is separate and requires its own verified testnet read.</b></article>
-              <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("SOL"))}><span>Solana Mainnet SOL</span><strong>{verifiedBalancesByAsset.has("SOL") ? number(verifiedBalancesByAsset.get("SOL").available_balance) : "Unavailable"} <small>SOL</small></strong><b className="neutral">{verifiedBalancesByAsset.get("SOL")?.status || "No verified Solana Mainnet address balance"}</b></article>
+              <article className="stat-card balmz-balance-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("BALMZ"))}><span>BALMZ · Ethereum Mainnet</span><strong>{verifiedBalancesByAsset.has("BALMZ") ? number(verifiedBalancesByAsset.get("BALMZ").available_balance) : "Not verified"} <small>BALMZ</small></strong><b className="neutral">{verifiedBalancesByAsset.get("BALMZ")?.status || "Ethereum Mainnet contract/address verification pending"}</b><div className="stat-source">Ethereum Mainnet only · based on the ownership-verified ERC-20 contract balance.</div></article>
+              <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("BALMZ-BNB"))}><span>BALMZ · BNB Chain Mainnet</span><strong>{verifiedBalancesByAsset.has("BALMZ-BNB") ? number(verifiedBalancesByAsset.get("BALMZ-BNB").available_balance) : "Not verified"} <small>BALMZ-BNB</small></strong><b className="neutral">{verifiedBalancesByAsset.get("BALMZ-BNB")?.status || "BNB Mainnet contract/address verification pending"}</b></article>
+              <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("BALMZ-SOL"))}><span>BALMZ · Solana Mainnet</span><strong>{verifiedBalancesByAsset.has("BALMZ-SOL") ? number(verifiedBalancesByAsset.get("BALMZ-SOL").available_balance) : "Not verified"} <small>BALMZ-SOL</small></strong><b className="neutral">{verifiedBalancesByAsset.get("BALMZ-SOL")?.status || "Solana Mainnet mint/address verification pending"}</b></article>
+              <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("BALMZ-SEP"))}><span>BALMZ · Ethereum Sepolia (testnet)</span><strong>Testnet only <small>BALMZ-SEP</small></strong><b className="neutral">Sepolia is a test network; it is excluded from Mainnet balances.</b></article>
+              <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("BALMZ-SOL-DEVNET"))}><span>BALMZ · Solana Devnet (testnet)</span><strong>Testnet only <small>BALMZ-SOL-DEVNET</small></strong><b className="neutral">Solana Devnet is a test network; it is excluded from Mainnet balances.</b></article>
+              <article className="stat-card dashboard-action-card" {...dashboardCardAction(() => setSelectedCoin("SOL"))}><span>Solana Mainnet SOL</span><strong>{verifiedBalancesByAsset.has("SOL") ? number(verifiedBalancesByAsset.get("SOL").available_balance) : "Connect wallet"} <small>SOL</small></strong><b className="neutral">{verifiedBalancesByAsset.get("SOL")?.status || "Connect and verify a Solana Mainnet address to display its balance"}</b></article>
             </div>
 
 
@@ -2810,7 +2823,7 @@ function App() {
                     return <button type="button" className="asset-row asset-row-button" key={c.symbol} onClick={() => setSelectedCoin(c.symbol)}>
                       <AssetIcon symbol={c.symbol} fallback={c.icon || "•"} logoUrl={c.registry?.logo_url} />
                       <div className="asset-name"><b>{c.symbol}</b><small>{c.name} • {verified?.network_label || c.status || liveStatus}</small><small className="asset-public-address">{c.public_address ? "Contract/mint: " + c.public_address.slice(0, 8) + "…" + c.public_address.slice(-6) : ["BTC","ETH","BNB","SOL","XRP","ADA","LTC","DOGE"].includes(c.symbol) ? "Native asset · no contract address" : c.symbol === "BALMZ-SOL" ? "Mainnet mint pending verification" : "Contract/mint address not verified"}</small></div>
-                      <div className="asset-balance"><b>{balanceKnown ? number(balance) + " " + c.symbol : "Unavailable"}</b><small>{balanceKnown ? (hasMarketPrice ? `Verified price: ${money(price)}/coin • Value: ${money(value)}` : "Chain-verified quantity · USD valuation unavailable") : liveStatus}</small></div>
+                      <div className="asset-balance"><b>{balanceKnown ? number(balance) + " " + c.symbol : walletAssetAvailabilityLabel(c, liveStatus, balanceVerificationBusy)}</b><small>{balanceKnown ? (hasMarketPrice ? `Verified price: ${money(price)}/coin • Value: ${money(value)}` : "Chain-verified quantity · USD valuation unavailable") : "No balance is displayed until the network address and token contract are independently verified."}</small></div>
                       <small className="asset-network">{verified?.status || c.status}</small>
                     </button>;
                   })}
