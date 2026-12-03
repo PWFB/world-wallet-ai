@@ -2601,6 +2601,17 @@ function App() {
                   })()
                   : <div className="coin-history-chart-empty">{selectedCoin === "BALMZ" || selectedCoin === "BALMZ-SEP" ? "No verified market chart exists for this token yet. Sepolia is a test network and does not imply a USD market price." : isSolanaDevnetBalmz ? (coinPriceHistoryError || "Verified SOL reference history is currently unavailable; no BALMZ market history is implied.") : coinPriceHistoryError || "No verified price history is available right now."}</div>}
               </div>
+              <div className="coin-history-chart-panel" aria-label={selectedCoin + " 24-hour market-cap chart"}>
+                <div className="coin-history-chart-heading"><div><h3>24-hour market-cap movement</h3><p>Provider-reported market capitalization · USD · not token allocation</p></div><span className="neutral">Market data</span></div>
+                {coinPriceHistory.length > 1 && coinPriceHistory.every(point => Number.isFinite(Number(point.market_cap)) && Number(point.market_cap) > 0) ? (() => {
+                  const values = coinPriceHistory.map(point => Number(point.market_cap));
+                  const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+                  const coords = values.map((value, index) => ({ x: 4 + index * 392 / Math.max(values.length - 1, 1), y: 112 - ((value - min) / span) * 96 }));
+                  const path = coords.map((point, index) => (index ? "L" : "M") + point.x.toFixed(2) + " " + point.y.toFixed(2)).join(" ");
+                  const first = values[0], last = values[values.length - 1], trendUp = last >= first;
+                  return <><svg className={"coin-history-chart " + (trendUp ? "trend-up" : "trend-down")} viewBox="0 0 400 120" role="img" aria-label={selectedCoin + " market capitalization " + (trendUp ? "increased" : "decreased") + " over 24 hours"}><line x1="4" y1="16" x2="396" y2="16"/><line x1="4" y1="64" x2="396" y2="64"/><line x1="4" y1="112" x2="396" y2="112"/><path d={path}/></svg><div className="coin-history-chart-footer"><span>24h low {compactUsd(min)}</span><b className={trendUp ? "positive" : "negative"}>{trendUp ? "▲" : "▼"} {first > 0 ? (((last-first)/first)*100).toFixed(2) : "—"}{first > 0 ? "%" : ""}</b><span>24h high {compactUsd(max)}</span></div></>;
+                })() : <div className="coin-history-chart-empty">{selectedCoin === "BALMZ" || selectedCoin === "BALMZ-SEP" ? "No BALMZ market-cap chart exists because there is no verified live market listing. The planned allocation graphic is not market capitalization." : coinPriceHistoryError || "Market-cap history is not available from the provider for this asset right now."}</div>}
+              </div>
               {selectedCoin === "BALMZ" && Number(marketPrices.ETH?.usd) > 0 && <div className="balmz-eth-reference"><b>ETH reference price: {money(Number(marketPrices.ETH.usd))}</b><span>This is the current ETH market price for reference only. It is not a BALMZ token price or valuation.</span></div>}
               <div className="coin-trading-actions">
                 <button className="secondary" onClick={() => { setActive("Receive"); setSelectedCoin(null); }}>Receive {selectedCoin}</button>
