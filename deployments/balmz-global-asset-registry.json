@@ -1,0 +1,121 @@
+{
+  "asset": "BALMZ Token",
+  "symbol": "BALMZ",
+  "reviewedAt": "2026-12-03",
+  "status": "PRE_LAUNCH_NO_GO",
+  "supplyPolicy": {
+    "ethereumMainnet": {
+      "liquid": "10000000000",
+      "vestingReserve": "1000000000",
+      "total": "11000000000",
+      "decimals": 18
+    },
+    "bnbChainMainnet": {
+      "target": "10000000000",
+      "decimals": 18
+    },
+    "solanaMainnet": {
+      "target": "10000000000",
+      "decimals": 9,
+      "presaleTrancheIncluded": "1000000000"
+    },
+    "globalTarget": "31000000000",
+    "verifiedProductionSupply": "11000000000",
+    "pendingProductionSupply": "20000000000",
+    "reconciliation": "PARTIAL"
+  },
+  "chains": {
+    "ethereumMainnet": {
+      "chainId": 1,
+      "tokenAddress": "0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40",
+      "deploymentTransaction": "0x3870987a8ad5dbdd4c18ada299ff6f91f11684792e3ada34c1c45fd78467d4e0",
+      "vestingAddress": "0xF3B2D104138f5087B1CB3cdc56688cD13994E896",
+      "snapshotBlock": 26547827,
+      "snapshotBlockHash": "0x01357d5a2121b0f9be5038c8acea0662a9b0e2205c7c56632a51b8140a2da074",
+      "totalSupply": "11000000000",
+      "liquidBalance": "10000000000",
+      "reserveBalance": "1000000000",
+      "providers": [
+        "PublicNode",
+        "Alchemy"
+      ],
+      "sourceVerification": {
+        "sourcify": "exact_match",
+        "routescan": "verified",
+        "blockscout": "failed",
+        "etherscan": "rate_limited"
+      },
+      "status": "RECORDED_AND_INDEPENDENTLY_RPC_CORROBORATED",
+      "evidenceNote": "RPC state corroboration is not a third-party security audit."
+    },
+    "bnbChainMainnet": {
+      "chainId": 56,
+      "tokenAddress": null,
+      "deploymentTransaction": null,
+      "totalSupply": null,
+      "decimals": 18,
+      "status": "PENDING_OWNER_WALLET_DEPLOYMENT_AND_TWO_SOURCE_VERIFICATION"
+    },
+    "solanaMainnet": {
+      "cluster": "mainnet-beta",
+      "mintAddress": null,
+      "mintTransaction": null,
+      "totalSupply": null,
+      "decimals": 9,
+      "mintAuthority": "7FNyayYwgfrGb3mCsRttuJUkFQgsgDtrYBhhddKS6iVN",
+      "status": "PENDING_OWNER_PHANTOM_SIGNATURE_FINALIZED_MINT_AND_TWO_RPC_VERIFICATION",
+      "devnetMintExcluded": "HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF"
+    }
+  },
+  "artworkAndMetadata": {
+    "draftLogo": "assets/balmz/balmz-logo.svg",
+    "logoApproval": "OWNER_APPROVED",
+    "canonicalWebsite": null,
+    "immutableImageUri": null,
+    "immutableMetadataUri": null,
+    "publication": "PENDING_IMMUTABLE_HOSTING_AND_PUBLICATION",
+    "designNote": "Owner-approved official artwork: gold shield enclosing an orange W. Canonical immutable image and metadata publication are still pending."
+  },
+  "walletVisibilityAndDelivery": {
+    "directWalletVisibilityRequirement": true,
+    "ethereum": "TOKEN_ADDRESS_AND_HOLDER_BALANCES_RECORDED; RECIPIENT_VISIBILITY_NOT_PROVEN",
+    "bnb": "PENDING_DEPLOYMENT",
+    "solana": "PENDING_MINT_AND_TOKEN_ACCOUNT",
+    "buyerDelivery": "NOT_ENABLED",
+    "status": "NOT_VERIFIED_RELEASE_BLOCKER",
+    "acceptanceCriteria": [
+      "The recipient wallet is connected to the correct production network.",
+      "The official BALMZ asset appears in the wallet asset list without manual token import.",
+      "The displayed token identity and contract or mint address match the verified production asset.",
+      "The displayed balance matches an independent finalized on-chain balance query.",
+      "The test is repeated on supported target wallets for each production chain.",
+      "A failed auto-display test remains a release blocker; do not describe manual import as successful visibility."
+    ]
+  },
+  "market": {
+    "price": null,
+    "marketCap": null,
+    "volume24h": null,
+    "liquidity": null,
+    "verifiedListingFound": false,
+    "status": "NO_VERIFIED_MARKET_DATA_FOUND_IN_REVIEW",
+    "rule": "Do not substitute presale reference pricing or launch targets for an observed market quote."
+  },
+  "releaseGates": {
+    "presale": "CLOSED",
+    "publicLaunch": "NOT_AUTHORIZED",
+    "liquidityCreation": "NOT_AUTHORIZED",
+    "listingSubmission": "NOT_AUTHORIZED"
+  },
+  "ownerActionsStillRequired": [
+    "Publish the owner-approved logo and metadata to controlled immutable public hosting and record canonical URIs.",
+    "Review and sign the BNB Chain Mainnet deployment transaction in the owner-controlled wallet.",
+    "Review and sign the Solana Mainnet mint transaction in Phantom.",
+    "Provide finalized public transaction hashes and addresses for independent read-only verification.",
+    "Complete a harmless signed-message treasury ownership challenge.",
+    "Approve immutable metadata and canonical website publication.",
+    "Complete recipient wallet-visibility and delivery tests.",
+    "Obtain an independent qualified security audit and complete operational release checks.",
+    "Demonstrate direct receiving-wallet asset-list visibility without manual import, and reconcile the displayed balance to finalized on-chain state."
+  ]
+}
