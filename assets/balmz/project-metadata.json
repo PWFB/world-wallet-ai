@@ -56,15 +56,15 @@
   },
   "artwork": {
     "draftPath": "assets/balmz/balmz-logo.svg",
-    "approvalStatus": "candidate-awaiting-owner-approval",
+    "approvalStatus": "owner-approved",
     "canonicalImageUri": null,
-    "designNote": "Gold shield with orange W, aligned to the project brand direction; not approved or published."
+    "designNote": "Owner-approved official artwork: gold shield with orange W. Canonical image hosting and metadata publication remain pending."
   },
   "publication": {
     "canonicalWebsite": null,
     "immutableMetadataUri": null,
     "immutableImageUri": null,
-    "status": "pre-launch-draft"
+    "status": "approved-artwork_pending-immutable-hosting-and-publication"
   },
   "market": {
     "price": null,
@@ -78,13 +78,14 @@
     "presale": "closed",
     "publicLaunch": "not_authorized",
     "buyerDelivery": "not_enabled",
-    "walletVisibility": "not_yet_verified"
+    "walletVisibility": "mandatory-recipient-wallet-display-test-pending"
   },
   "disclosures": [
     "No guaranteed returns or fixed market price.",
     "The 31 billion figure is a planned cross-chain allocation target, not verified circulating supply.",
     "Sepolia and Solana Devnet assets are test-only and excluded from production allocations.",
     "Only verified production addresses may be used in public token metadata.",
-    "Market price, market capitalization, volume, and liquidity remain unavailable until independently verifiable market data exists."
+    "Market price, market capitalization, volume, and liquidity remain unavailable until independently verifiable market data exists.",
+    "Direct receiving-wallet visibility is a mandatory release gate: the asset must display in the recipient wallet asset list with the correct network, token identity, and balance; manual token import does not count as passing the gate."
   ]
 }
