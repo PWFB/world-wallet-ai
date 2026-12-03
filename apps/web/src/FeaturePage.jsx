@@ -297,7 +297,7 @@ function getLocalReceiveAddresses(walletId = "", userId = "") {
     ) === index);
 }
 
-function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdated, onWalletUpdated, externalProvider, externalAccount, externalChainId, accountUserId = "" }) {
+function WalletManager({ accessToken, apiBaseUrl, setActive, onSelectAsset, onTransactionsUpdated, onWalletUpdated, externalProvider, externalAccount, externalChainId, accountUserId = "" }) {
   const [wallets, setWallets] = useState([]);
   const [walletName, setWalletName] = useState("");
   const [walletId, setWalletId] = useState("");
@@ -1450,6 +1450,19 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onTransactionsUpdat
       <button className="secondary" onClick={loadWallets} disabled={busy}>{busy ? "Working…" : "↻ Refresh"}</button>
     </div>
     {message && <div className={/unable|invalid|failed|enter|select/i.test(message) ? "feature-error" : "feature-success"}>{message}</div>}
+    <article className="panel action-panel balmz-wallet-visibility" aria-labelledby="balmz-wallet-heading">
+      <p className="feature-kicker">WORLD WALLET ASSET</p>
+      <div className="panel-head">
+        <div><h2 id="balmz-wallet-heading">BALMZ in this wallet</h2><span>Visible across supported networks; balances appear only after on-chain verification.</span></div>
+        <strong>31B planned global allocation</strong>
+      </div>
+      <div className="tool-list">
+        <div className="tool-row"><div><b>BALMZ · Ethereum Mainnet</b><small>ERC-20 · 18 decimals planned</small><small>Contract address and wallet balance require production verification.</small></div><strong>Visible · verification pending</strong><button type="button" className="secondary" onClick={() => onSelectAsset?.("BALMZ")}>View asset</button></div>
+        <div className="tool-row"><div><b>BALMZ-BNB · BNB Chain Mainnet</b><small>ERC-20 · 18 decimals planned</small><small>Mainnet contract address and wallet balance not yet verified.</small></div><strong>Visible · deployment pending</strong><button type="button" className="secondary" onClick={() => onSelectAsset?.("BALMZ-BNB")}>View asset</button></div>
+        <div className="tool-row"><div><b>BALMZ-SOL · Solana Mainnet</b><small>SPL · 9 decimals planned</small><small>Mainnet mint address and wallet balance not yet verified.</small></div><strong>Visible · mint pending</strong><button type="button" className="secondary" onClick={() => onSelectAsset?.("BALMZ-SOL")}>View asset</button></div>
+      </div>
+      <div className="security-note">Testnet assets are separate: BALMZ-SEP (Sepolia) and BALMZ-SOL-DEVNET (Solana Devnet). They are never counted as Mainnet holdings. No token balance, price, or contract address is invented here.</div>
+    </article>
     <WalletVault key={accountUserId || "anonymous"} accessToken={accessToken} apiBaseUrl={apiBaseUrl} userId={accountUserId} allowedServerWalletIds={wallets.map(item => item.id)} serverWalletNumberById={Object.fromEntries(wallets.map(item => [item.id, item.wallet_number || ""]))} activeWalletId={walletId} onWalletSelected={switchWallet} onWalletCreated={async () => {
       const operationGeneration = walletSwitchGeneration.current;
       const isCurrentOperation = () => operationGeneration === walletSwitchGeneration.current;
@@ -3264,7 +3277,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
 
   if (active === "Contract Generator" || active === "Verify Contract") return <ContractTools active={active} setActive={setActive} />;
 
-  if (active === "Wallets") return <WalletManager accessToken={accessToken} apiBaseUrl={apiBaseUrl} setActive={setActive} onTransactionsUpdated={onTransactionsUpdated} onWalletUpdated={onWalletUpdated} externalProvider={okxProvider} externalAccount={okxAccount} externalChainId={okxChainId} accountUserId={accountUserId} />;
+  if (active === "Wallets") return <WalletManager accessToken={accessToken} apiBaseUrl={apiBaseUrl} setActive={setActive} onSelectAsset={(symbol) => { setSelectedCoin?.(symbol); setActive("Dashboard"); }} onTransactionsUpdated={onTransactionsUpdated} onWalletUpdated={onWalletUpdated} externalProvider={okxProvider} externalAccount={okxAccount} externalChainId={okxChainId} accountUserId={accountUserId} />;
 
   if (active === "Send" || active === "Withdraw") {
     const send = active === "Send";
