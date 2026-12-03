@@ -69,12 +69,12 @@
   },
   "artworkAndMetadata": {
     "draftLogo": "assets/balmz/balmz-logo.svg",
-    "logoApproval": "CANDIDATE_AWAITING_OWNER_APPROVAL",
+    "logoApproval": "OWNER_APPROVED",
     "canonicalWebsite": null,
     "immutableImageUri": null,
     "immutableMetadataUri": null,
-    "publication": "BLOCKED_PENDING_APPROVED_ARTWORK_AND_CONTROLLED_HOSTING",
-    "designNote": "Gold shield enclosing an orange W; candidate follows the brand direction and is not approved or published."
+    "publication": "PENDING_IMMUTABLE_HOSTING_AND_PUBLICATION",
+    "designNote": "Owner-approved official artwork: gold shield enclosing an orange W. Canonical immutable image and metadata publication are still pending."
   },
   "walletVisibilityAndDelivery": {
     "directWalletVisibilityRequirement": true,
@@ -82,7 +82,15 @@
     "bnb": "PENDING_DEPLOYMENT",
     "solana": "PENDING_MINT_AND_TOKEN_ACCOUNT",
     "buyerDelivery": "NOT_ENABLED",
-    "status": "NOT_VERIFIED"
+    "status": "NOT_VERIFIED_RELEASE_BLOCKER",
+    "acceptanceCriteria": [
+      "The recipient wallet is connected to the correct production network.",
+      "The official BALMZ asset appears in the wallet asset list without manual token import.",
+      "The displayed token identity and contract or mint address match the verified production asset.",
+      "The displayed balance matches an independent finalized on-chain balance query.",
+      "The test is repeated on supported target wallets for each production chain.",
+      "A failed auto-display test remains a release blocker; do not describe manual import as successful visibility."
+    ]
   },
   "market": {
     "price": null,
@@ -100,13 +108,14 @@
     "listingSubmission": "NOT_AUTHORIZED"
   },
   "ownerActionsStillRequired": [
-    "Approve the exact final logo artwork.",
+    "Publish the owner-approved logo and metadata to controlled immutable public hosting and record canonical URIs.",
     "Review and sign the BNB Chain Mainnet deployment transaction in the owner-controlled wallet.",
     "Review and sign the Solana Mainnet mint transaction in Phantom.",
     "Provide finalized public transaction hashes and addresses for independent read-only verification.",
     "Complete a harmless signed-message treasury ownership challenge.",
     "Approve immutable metadata and canonical website publication.",
     "Complete recipient wallet-visibility and delivery tests.",
-    "Obtain an independent qualified security audit and complete operational release checks."
+    "Obtain an independent qualified security audit and complete operational release checks.",
+    "Demonstrate direct receiving-wallet asset-list visibility without manual import, and reconcile the displayed balance to finalized on-chain state."
   ]
 }
