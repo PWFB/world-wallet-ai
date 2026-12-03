@@ -817,9 +817,7 @@ function App() {
   const [showLogin, setShowLogin] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.has("token") || params.has("password_reset") || params.has("error")) return true;
-    try {
-      return localStorage.getItem(EXPLICIT_LOGOUT_KEY) === "1" || sessionStorage.getItem("world_wallet_show_login") === "1" || true;
-    } catch { return true; }
+    return true;
   });
   const [loginError, setLoginError] = useState("");
   const [authMethod, setAuthMethod] = useState("email");
