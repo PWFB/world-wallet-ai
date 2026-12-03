@@ -5461,7 +5461,7 @@ def _coinbase_spot_price_fallback():
 
     prices["USDT-BNB"] = dict(prices.get("USDT", {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False}))
     prices["BALMZ"] = {
-        "usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None,
+        "usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False,
         "eth_reference_usd": prices.get("ETH", {}).get("usd"),
     }
     prices["BALMZ-SEP"] = {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False}
@@ -6694,7 +6694,7 @@ def market_prices():
         for alias, source in (("USDT-BNB", "USDT"), ("USDC-BNB", "USDC")):
             if source in prices:
                 prices[alias] = dict(prices[source])
-        prices["BALMZ"] = {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None,
+        prices["BALMZ"] = {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False,
                            "eth_reference_usd": prices.get("ETH", {}).get("usd")}
         prices["BALMZ-SEP"] = {"usd": None, "usd_24h_change": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False}
         payload = {
