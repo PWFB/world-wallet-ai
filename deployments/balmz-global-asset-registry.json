@@ -73,8 +73,10 @@
     "canonicalWebsite": null,
     "immutableImageUri": null,
     "immutableMetadataUri": null,
-    "publication": "PENDING_IMMUTABLE_HOSTING_AND_PUBLICATION",
-    "designNote": "Owner-approved official artwork: gold shield enclosing an orange W. Canonical immutable image and metadata publication are still pending."
+    "publication": "PUBLIC_COMMIT_PINNED_GITHUB_URLS_PUBLISHED; DECENTRALIZED_IMMUTABLE_HOSTING_PENDING",
+    "designNote": "Owner-approved official artwork: gold shield enclosing an orange W. Public commit-pinned image and metadata URLs are available; decentralized immutable hosting remains pending.",
+    "publicCommitPinnedImageUri": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/41e2cb4d10ac46ed7f82e5bd5bb63c44d3b5be7f/assets/balmz/balmz-logo.svg",
+    "publicCommitPinnedMetadataUri": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/864986d533973e0cb3d0b5bf632168bf55cdc59a/assets/balmz/project-metadata.json"
   },
   "walletVisibilityAndDelivery": {
     "directWalletVisibilityRequirement": true,
@@ -108,7 +110,7 @@
     "listingSubmission": "NOT_AUTHORIZED"
   },
   "ownerActionsStillRequired": [
-    "Publish the owner-approved logo and metadata to controlled immutable public hosting and record canonical URIs.",
+    "Optional upgrade: mirror the commit-pinned public assets to controlled immutable storage such as Cloudflare R2 with object-lock/versioning or IPFS pinning, then record the resulting canonical URIs.",
     "Review and sign the BNB Chain Mainnet deployment transaction in the owner-controlled wallet.",
     "Review and sign the Solana Mainnet mint transaction in Phantom.",
     "Provide finalized public transaction hashes and addresses for independent read-only verification.",
