@@ -67,8 +67,66 @@ Do not set this variable to the reserve vesting address. Do not hardcode RPC cre
 
 - BNB Chain Mainnet deployment and independent verification: pending.
 - Solana Mainnet mint and independent verification: pending.
-- Independent second-RPC evidence and block hash: pending.
+- Independent second-provider contract-state comparison: completed with Alchemy matching PublicNode at block 26547827; dRPC remains block-only corroboration.
 - Global 31B reconciliation: partial deployment, not complete.
 - Presale payment/delivery, liquidity, listing, and public launch: remain closed pending all release gates and explicit approval.
 
 This record is evidence of the Ethereum deployment only. It is not an audit, a proof of treasury ownership beyond the recorded immutable beneficiary, a global supply reconciliation, or authorization to open the presale.
+
+## Independent Ethereum Mainnet RPC Evidence — 2026-12-03
+
+Read-only verification performed against Ethereum Mainnet.
+
+### Block corroboration
+
+- Chain ID: 1
+- Block number: 26547827
+- Block hash: `0x01357d5a2121b0f9be5038c8acea0662a9b0e2205c7c56632a51b8140a2da074`
+- Primary RPC: PublicNode
+- Second RPC: dRPC
+- Result: Both providers returned the same chain ID, block number and block hash.
+
+### PublicNode contract-state results
+
+Token: `0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40`
+
+Reserve vesting contract: `0xF3B2D104138f5087B1CB3cdc56688cD13994E896`
+
+- Token bytecode: 4,348 bytes
+- Vesting bytecode: 2,227 bytes
+- Total supply: 11,000,000,000 BALMZ
+- Deployer balance: 10,000,000,000 BALMZ
+- Reserve balance: 1,000,000,000 BALMZ
+- Released reserve: 0 BALMZ
+- Vesting token reference: matches the deployed token
+- Vesting beneficiary: matches the recorded beneficiary
+- Vesting start: 2026-12-01T15:21:59Z
+- Cliff: 2027-12-01T15:21:59Z
+- Vesting end: 2030-11-30T15:21:59Z
+- Total vesting allocation: 1,000,000,000 BALMZ
+
+### Independent Alchemy contract-state corroboration
+
+A separate read-only check used the Alchemy Ethereum Mainnet RPC at the same block (26547827). The API key was supplied through the Vercel Production environment; the check explicitly removed any inherited shell value before invoking the environment runner, and the key was absent from the local `.env.local` file.
+
+Alchemy returned:
+- Chain ID: 1
+- Block number: 26547827
+- Block hash: `0x01357d5a2121b0f9be5038c8acea0662a9b0e2205c7c56632a51b8140a2da074`
+- Token bytecode: 4,348 bytes
+- Vesting bytecode: 2,227 bytes
+- Total supply (raw 18-decimal units): `11000000000000000000000000000` (11,000,000,000 BALMZ)
+- Deployer balance (raw 18-decimal units): `10000000000000000000000000000` (10,000,000,000 BALMZ)
+- Reserve balance (raw 18-decimal units): `1000000000000000000000000000` (1,000,000,000 BALMZ)
+
+The Alchemy values match PublicNode at the same block for chain identity, block hash, bytecode sizes, total supply, deployer balance, and reserve balance. This closes the independent second-provider contract-state comparison for the recorded Ethereum snapshot. It does not constitute an audit or prove any other chain's supply.
+
+### Verification limitations
+
+- dRPC independently corroborated chain ID, block number, and block hash; its public endpoint rate-limited historical contract-state queries, so it remains block-only corroboration.
+- Ankr required an API key; it was not used for this comparison.
+- LlamaRPC returned HTTP 525.
+- Sourcify exact-match and Routescan verification results are recorded in the deployment manifest; they were not resubmitted during this check.
+- Blockscout verification failures and the Etherscan submission rate limit remain as previously recorded.
+
+This evidence records read-only observations. It is not a security audit, proof of global cross-chain supply reconciliation, or authorization to release reserve tokens, open presale, or initiate another deployment.
