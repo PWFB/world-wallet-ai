@@ -2018,9 +2018,7 @@ function App() {
       // OAuth must complete on the trusted production origin, including when
       // the app is running inside a Capacitor WebView whose hostname is localhost.
       // Use localhost only for an actual Vite development session.
-      const callbackOrigin = import.meta.env.DEV
-        ? window.location.origin
-        : "https://world-wallet-ai.vercel.app";
+      const callbackOrigin = window.location.origin;
       const result = await authClient.signIn.social({
         provider,
         callbackURL: callbackOrigin + "/?auth_callback=" + encodeURIComponent(provider),
