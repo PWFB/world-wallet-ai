@@ -6723,7 +6723,18 @@ def market_price_history(symbol: str, days: int = 1):
         raw = response.json()
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Verified market history service unavailable") from exc
-    points = [{"timestamp":int(item[0]),"price":float(item[1])} for item in raw.get("prices",[]) if isinstance(item,list) and len(item)>=2 and item[1] is not None]
+    market_caps_by_timestamp = {int(item[0]): float(item[1]) for item in raw.get("market_caps", []) if isinstance(item, list) and len(item) >= 2 and item[1] is not None}
+    volumes_by_timestamp = {int(item[0]): float(item[1]) for item in raw.get("total_volumes", []) if isinstance(item, list) and len(item) >= 2 and item[1] is not None}
+    points = [
+        {
+            "timestamp": int(item[0]),
+            "price": float(item[1]),
+            "market_cap": market_caps_by_timestamp.get(int(item[0])),
+            "volume": volumes_by_timestamp.get(int(item[0])),
+        }
+        for item in raw.get("prices", [])
+        if isinstance(item, list) and len(item) >= 2 and item[1] is not None
+    ]
     if len(points)<2:
         raise HTTPException(status_code=503, detail="Provider returned insufficient market history")
     return {"symbol":key,"currency":"USD","days":days,"source":"CoinGecko","points":points}
