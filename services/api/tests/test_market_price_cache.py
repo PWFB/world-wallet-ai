@@ -15,8 +15,8 @@ class MarketPriceCacheTests(unittest.TestCase):
         self.payload = {
             "source": "CoinGecko",
             "updated_at": self.now.isoformat(),
-            "prices": {"ETH": {"usd": 2500.0, "listed": True},
-                       "BALMZ": {"usd": None, "listed": False}},
+            "prices": {"ETH": {"usd": 2500.0, "usd_market_cap": 300000000000.0, "usd_24h_vol": 12000000000.0, "listed": True},
+                       "BALMZ": {"usd": None, "usd_market_cap": None, "usd_24h_vol": None, "listed": False}},
             "stale": False,
         }
 
@@ -29,6 +29,10 @@ class MarketPriceCacheTests(unittest.TestCase):
         self.assertFalse(result["stale"])
         self.assertEqual(result["cache_age_seconds"], 45)
         self.assertEqual(result["prices"]["ETH"]["usd"], 2500.0)
+        self.assertEqual(result["prices"]["ETH"]["usd_market_cap"], 300000000000.0)
+        self.assertEqual(result["prices"]["ETH"]["usd_24h_vol"], 12000000000.0)
+        self.assertIsNone(result["prices"]["BALMZ"]["usd_market_cap"])
+        self.assertIsNone(result["prices"]["BALMZ"]["usd_24h_vol"])
 
     def test_fresh_response_expires_after_ttl(self):
         self.cache.store(self.payload, fetched_at=self.now)
@@ -47,6 +51,10 @@ class MarketPriceCacheTests(unittest.TestCase):
         self.assertTrue(result["stale"])
         self.assertEqual(result["cache_age_seconds"], 75)
         self.assertEqual(result["prices"]["ETH"]["usd"], 2500.0)
+        self.assertEqual(result["prices"]["ETH"]["usd_market_cap"], 300000000000.0)
+        self.assertEqual(result["prices"]["ETH"]["usd_24h_vol"], 12000000000.0)
+        self.assertIsNone(result["prices"]["BALMZ"]["usd_market_cap"])
+        self.assertIsNone(result["prices"]["BALMZ"]["usd_24h_vol"])
         self.assertIsNone(result["prices"]["BALMZ"]["usd"])
 
     def test_expired_quote_is_not_served(self):
