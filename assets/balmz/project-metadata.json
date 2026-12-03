@@ -57,14 +57,14 @@
   "artwork": {
     "draftPath": "assets/balmz/balmz-logo.svg",
     "approvalStatus": "owner-approved",
-    "canonicalImageUri": null,
-    "designNote": "Owner-approved official artwork: gold shield with orange W. Canonical image hosting and metadata publication remain pending."
+    "canonicalImageUri": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/41e2cb4d10ac46ed7f82e5bd5bb63c44d3b5be7f/assets/balmz/balmz-logo.svg",
+    "designNote": "Owner-approved official artwork: gold shield with orange W."
   },
   "publication": {
     "canonicalWebsite": null,
     "immutableMetadataUri": null,
-    "immutableImageUri": null,
-    "status": "approved-artwork_pending-immutable-hosting-and-publication"
+    "immutableImageUri": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/41e2cb4d10ac46ed7f82e5bd5bb63c44d3b5be7f/assets/balmz/balmz-logo.svg",
+    "status": "public-commit-pinned-image_and_metadata_commit_pinned"
   },
   "market": {
     "price": null,
@@ -86,6 +86,8 @@
     "Sepolia and Solana Devnet assets are test-only and excluded from production allocations.",
     "Only verified production addresses may be used in public token metadata.",
     "Market price, market capitalization, volume, and liquidity remain unavailable until independently verifiable market data exists.",
-    "Direct receiving-wallet visibility is a mandatory release gate: the asset must display in the recipient wallet asset list with the correct network, token identity, and balance; manual token import does not count as passing the gate."
-  ]
+    "Direct receiving-wallet visibility is a mandatory release gate: the asset must display in the recipient wallet asset list with the correct network, token identity, and balance; manual token import does not count as passing the gate.",
+    "The approved logo is hosted at a public commit-pinned GitHub URL; the metadata file is also published at a commit-pinned URL."
+  ],
+  "image": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/41e2cb4d10ac46ed7f82e5bd5bb63c44d3b5be7f/assets/balmz/balmz-logo.svg"
 }
