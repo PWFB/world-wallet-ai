@@ -56,8 +56,9 @@
   },
   "artwork": {
     "draftPath": "assets/balmz/balmz-logo.svg",
-    "approvalStatus": "draft-not-approved",
-    "canonicalImageUri": null
+    "approvalStatus": "candidate-awaiting-owner-approval",
+    "canonicalImageUri": null,
+    "designNote": "Gold shield with orange W, aligned to the project brand direction; not approved or published."
   },
   "publication": {
     "canonicalWebsite": null,
