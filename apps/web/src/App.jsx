@@ -2019,7 +2019,7 @@ function App() {
       // Use localhost only for an actual Vite development session.
       const callbackOrigin = import.meta.env.DEV
         ? window.location.origin
-        : "https://world-wallet-ai-frontend.onrender.com";
+        : "https://world-wallet-ai.vercel.app";
       const result = await authClient.signIn.social({
         provider,
         callbackURL: callbackOrigin + "/?auth_callback=" + encodeURIComponent(provider),
