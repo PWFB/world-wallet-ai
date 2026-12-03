@@ -93,10 +93,10 @@
   "evidenceLimitations": [
     "Deployment and original supply records include project-owner-supplied RPC output.",
     "PublicNode independently returned the recorded token and vesting contract state at the checked block.",
-    "dRPC independently corroborated chain ID, block number, and block hash only; second-provider contract-state comparison remains pending because its public endpoint rate-limited historical contract-state calls.",
     "Ankr required an API key; LlamaRPC returned HTTP 525.",
     "Sourcify exact-match and Routescan verification results are recorded; Blockscout verification failed and Etherscan submission was rate-limited.",
-    "No BNB Mainnet or Solana Mainnet production deployment is recorded."
+    "No BNB Mainnet or Solana Mainnet production deployment is recorded.",
+    "Alchemy independently matched PublicNode contract bytecode sizes, total supply, deployer balance, and reserve balance at block 26547827; the Alchemy credential was injected by the Render-independent Vercel Production environment for this read-only check."
   ],
   "rpcEvidence": {
     "observedAt": "2026-12-03",
@@ -122,7 +122,15 @@
       "reserveReleased": "0",
       "vestingTokenMatches": true,
       "vestingBeneficiaryMatches": true,
-      "secondProviderBalanceComparison": "pending"
+      "secondProviderBalanceComparison": "matching_publicnode_at_same_block",
+      "secondProvider": "Alchemy",
+      "secondProviderBlockNumber": 26547827,
+      "secondProviderBlockHash": "0x01357d5a2121b0f9be5038c8acea0662a9b0e2205c7c56632a51b8140a2da074",
+      "secondProviderTokenBytecodeBytes": 4348,
+      "secondProviderVestingBytecodeBytes": 2227,
+      "secondProviderTotalSupply": "11000000000",
+      "secondProviderDeployerBalance": "10000000000",
+      "secondProviderReserveBalance": "1000000000"
     }
   }
 }
