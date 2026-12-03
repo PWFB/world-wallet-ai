@@ -67,7 +67,7 @@ Do not set this variable to the reserve vesting address. Do not hardcode RPC cre
 
 - BNB Chain Mainnet deployment and independent verification: pending.
 - Solana Mainnet mint and independent verification: pending.
-- Independent second-RPC evidence and block hash: pending.
+- Independent second-provider contract-state comparison: completed with Alchemy matching PublicNode at block 26547827; dRPC remains block-only corroboration.
 - Global 31B reconciliation: partial deployment, not complete.
 - Presale payment/delivery, liquidity, listing, and public launch: remain closed pending all release gates and explicit approval.
 
@@ -105,10 +105,26 @@ Reserve vesting contract: `0xF3B2D104138f5087B1CB3cdc56688cD13994E896`
 - Vesting end: 2030-11-30T15:21:59Z
 - Total vesting allocation: 1,000,000,000 BALMZ
 
+### Independent Alchemy contract-state corroboration
+
+A separate read-only check used the Alchemy Ethereum Mainnet RPC at the same block (26547827). The API key was supplied through the Vercel Production environment; the check explicitly removed any inherited shell value before invoking the environment runner, and the key was absent from the local `.env.local` file.
+
+Alchemy returned:
+- Chain ID: 1
+- Block number: 26547827
+- Block hash: `0x01357d5a2121b0f9be5038c8acea0662a9b0e2205c7c56632a51b8140a2da074`
+- Token bytecode: 4,348 bytes
+- Vesting bytecode: 2,227 bytes
+- Total supply (raw 18-decimal units): `11000000000000000000000000000` (11,000,000,000 BALMZ)
+- Deployer balance (raw 18-decimal units): `10000000000000000000000000000` (10,000,000,000 BALMZ)
+- Reserve balance (raw 18-decimal units): `1000000000000000000000000000` (1,000,000,000 BALMZ)
+
+The Alchemy values match PublicNode at the same block for chain identity, block hash, bytecode sizes, total supply, deployer balance, and reserve balance. This closes the independent second-provider contract-state comparison for the recorded Ethereum snapshot. It does not constitute an audit or prove any other chain's supply.
+
 ### Verification limitations
 
-- dRPC independently corroborated the block hash, but its public endpoint rate-limited the historical contract-state queries. The second-provider balance comparison remains pending.
-- Ankr required an API key; no key was configured.
+- dRPC independently corroborated chain ID, block number, and block hash; its public endpoint rate-limited historical contract-state queries, so it remains block-only corroboration.
+- Ankr required an API key; it was not used for this comparison.
 - LlamaRPC returned HTTP 525.
 - Sourcify exact-match and Routescan verification results are recorded in the deployment manifest; they were not resubmitted during this check.
 - Blockscout verification failures and the Etherscan submission rate limit remain as previously recorded.
