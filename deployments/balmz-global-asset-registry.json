@@ -35,7 +35,10 @@
       "totalSupply": "11000000000",
       "liquidBalance": "10000000000",
       "reserveBalance": "1000000000",
-      "providers": ["PublicNode", "Alchemy"],
+      "providers": [
+        "PublicNode",
+        "Alchemy"
+      ],
       "sourceVerification": {
         "sourcify": "exact_match",
         "routescan": "verified",
@@ -66,11 +69,12 @@
   },
   "artworkAndMetadata": {
     "draftLogo": "assets/balmz/balmz-logo.svg",
-    "logoApproval": "OWNER_APPROVAL_REQUIRED",
+    "logoApproval": "CANDIDATE_AWAITING_OWNER_APPROVAL",
     "canonicalWebsite": null,
     "immutableImageUri": null,
     "immutableMetadataUri": null,
-    "publication": "BLOCKED_PENDING_APPROVED_ARTWORK_AND_CONTROLLED_HOSTING"
+    "publication": "BLOCKED_PENDING_APPROVED_ARTWORK_AND_CONTROLLED_HOSTING",
+    "designNote": "Gold shield enclosing an orange W; candidate follows the brand direction and is not approved or published."
   },
   "walletVisibilityAndDelivery": {
     "directWalletVisibilityRequirement": true,
