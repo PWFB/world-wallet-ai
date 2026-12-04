@@ -24,6 +24,16 @@ function encodeBorshString(value) {
   return [length, bytes];
 }
 
+export function deriveBalmzSolanaMetadataAddress(mintAddress) {
+  const metadataProgram = new PublicKey(SOLANA_TOKEN_METADATA_PROGRAM_ID);
+  const mint = new PublicKey(mintAddress);
+  const [metadata] = PublicKey.findProgramAddressSync(
+    [new TextEncoder().encode("metadata"), metadataProgram.toBytes(), mint.toBytes()],
+    metadataProgram,
+  );
+  return metadata.toBase58();
+}
+
 function createMetadataAccountV3Instruction({ mint, authority, payer, metadataProgram }) {
   const [metadata] = PublicKey.findProgramAddressSync(
     [new TextEncoder().encode("metadata"), metadataProgram.toBytes(), mint.toBytes()],
@@ -166,7 +176,8 @@ export async function prepareSolanaMainnetBalmzMint({
   }
 
   const tokenProgram = new PublicKey(SOLANA_CLASSIC_TOKEN_PROGRAM_ID);
-  const associatedProgram = new PublicKey(SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID);\n  const metadataProgram = new PublicKey(SOLANA_TOKEN_METADATA_PROGRAM_ID);
+  const associatedProgram = new PublicKey(SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID);
+  const metadataProgram = new PublicKey(SOLANA_TOKEN_METADATA_PROGRAM_ID);
   const mintKeypair = Keypair.generate();
   const mint = mintKeypair.publicKey;
   const distributionAta = deriveAssociatedTokenAddress(distributionOwner, mint, tokenProgram, associatedProgram);
@@ -182,6 +193,7 @@ export async function prepareSolanaMainnetBalmzMint({
       programId: tokenProgram,
     }),
     initializeMintInstruction(mint, authority, tokenProgram),
+    createMetadataAccountV3Instruction({ mint, authority, payer: authority, metadataProgram }),
     createAssociatedTokenAccountInstruction(authority, distributionAta, distributionOwner, mint, tokenProgram, associatedProgram),
     mintToCheckedInstruction(mint, distributionAta, authority, tokenProgram),
   );

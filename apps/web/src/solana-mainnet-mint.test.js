@@ -6,6 +6,7 @@ import {
   SOLANA_MAINNET_GENESIS_HASH,
   SOLANA_CLASSIC_TOKEN_PROGRAM_ID,
   SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID,
+  SOLANA_TOKEN_METADATA_PROGRAM_ID,
   prepareSolanaMainnetBalmzMint,
 } from "./solana-mainnet-mint.js";
 
@@ -50,8 +51,10 @@ test("prepares a signed Mainnet-only 10B BALMZ mint without broadcasting", async
   assert.equal(transaction.instructions.length, 5);
   assert.equal(transaction.instructions[0].programId.toBase58(), "11111111111111111111111111111111");
   assert.equal(transaction.instructions[1].programId.toBase58(), SOLANA_CLASSIC_TOKEN_PROGRAM_ID);
-  assert.equal(transaction.instructions[2].programId.toBase58(), SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID);
-  assert.equal(transaction.instructions[3].programId.toBase58(), SOLANA_CLASSIC_TOKEN_PROGRAM_ID);
+  assert.equal(transaction.instructions[2].programId.toBase58(), SOLANA_TOKEN_METADATA_PROGRAM_ID);
+  assert.equal(transaction.instructions[2].data[0], 33); // CreateMetadataAccountV3
+  assert.equal(transaction.instructions[3].programId.toBase58(), SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID);
+  assert.equal(transaction.instructions[4].programId.toBase58(), SOLANA_CLASSIC_TOKEN_PROGRAM_ID);
   assert.equal(transaction.instructions[1].data[0], 0); // InitializeMint
   assert.equal(transaction.instructions[1].data[1], 9);
   assert.equal(transaction.instructions[1].data[34], 1); // Retained freeze authority pending independent verification
