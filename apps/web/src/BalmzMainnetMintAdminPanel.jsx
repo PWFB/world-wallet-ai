@@ -159,6 +159,7 @@ export default function BalmzMainnetMintAdminPanel({ accessToken, apiBaseUrl }) 
         recentBlockhash: latestBlockhash.blockhash,
         lastValidBlockHeight: latestBlockhash.lastValidBlockHeight,
         broadcasted: false,
+        broadcastAttempted: false,
         signature: "",
         verifiedOnTwoRpcs: false,
         verificationError: "",
@@ -194,6 +195,10 @@ export default function BalmzMainnetMintAdminPanel({ accessToken, apiBaseUrl }) 
         throw new Error("The signed transaction blockhash has expired. It was not submitted; prepare and sign a fresh transaction.");
       }
       const rawTransaction = decodeSignedTransaction(signedMint.signedTransactionBase64);
+      // Mark the submission attempt before calling the RPC. A network timeout can
+      // occur after a node accepted the bytes; never re-enable the same signed
+      // transaction for a second broadcast when the RPC response is ambiguous.
+      setSignedMint(current => current ? { ...current, broadcastAttempted: true } : current);
       signature = await primary.sendRawTransaction(rawTransaction, {
         skipPreflight: false,
         preflightCommitment: "confirmed",
@@ -226,8 +231,11 @@ export default function BalmzMainnetMintAdminPanel({ accessToken, apiBaseUrl }) 
       setNotice("Solana Mainnet mint finalized. Both RPC sources independently match the exact 10B supply, 9 decimals, distribution balance and retained authorities.");
     } catch (cause) {
       if (signature) {
-        setSignedMint(current => current ? { ...current, broadcasted: true, signature, verificationError: cause.message || "Independent verification is pending." } : current);
+        setSignedMint(current => current ? { ...current, broadcasted: true, broadcastAttempted: true, signature, verificationError: cause.message || "Independent verification is pending." } : current);
         setError("A transaction signature was returned: " + signature + ". It may already be on-chain. Do not retry or create another mint. Verify this signature before taking further action. " + (cause.message || ""));
+      } else if (signedMint && !signedMint.broadcastAttempted) {
+        setSignedMint(current => current ? { ...current, broadcastAttempted: true, verificationError: "Broadcast request outcome is unknown. Inspect Phantom and the Mainnet explorer before any new attempt." } : current);
+        setError("The RPC request may have reached the network even though no signature response was received. This signed transaction is now locked against retry. Check the wallet activity and Mainnet explorer before creating anything else. " + (cause.message || ""));
       } else {
         setError(cause.message || "Solana Mainnet submission did not complete.");
       }
@@ -259,7 +267,7 @@ export default function BalmzMainnetMintAdminPanel({ accessToken, apiBaseUrl }) 
       <div className="tool-row"><div><b>Transaction status</b><small>{signedMint.verifiedOnTwoRpcs ? "Finalized · two RPC sources agree" : signedMint.broadcasted ? "Submitted · final verification pending" : "Signed locally · not broadcast"}</small></div><strong>{signedMint.verifiedOnTwoRpcs ? "Verified" : signedMint.broadcasted ? "Pending" : "Awaiting authorization"}</strong></div>
       {signedMint.signature && <div className="tool-row"><div><b>Finalized transaction signature</b><small>{signedMint.signature}</small><a href={"https://explorer.solana.com/tx/" + signedMint.signature} target="_blank" rel="noopener noreferrer">Open transaction ↗</a></div></div>}
       {signedMint.verificationError && <div className="feature-error" role="alert">{signedMint.verificationError}</div>}
-      {!signedMint.broadcasted && <>
+      {!signedMint.broadcasted && !signedMint.broadcastAttempted && <>
         <label className="security-note" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
           <input type="checkbox" checked={broadcastConfirmed} onChange={event => setBroadcastConfirmed(event.target.checked)} />
           I separately authorize broadcasting this exact signed Solana Mainnet transaction. It creates the displayed mint, initializes 9 decimals, creates the displayed distribution token account and mints exactly 10,000,000,000 BALMZ-SOL. I understand the rent and network fee are spent and the transaction is irreversible.
