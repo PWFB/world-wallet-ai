@@ -4,8 +4,8 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "node scripts/copy-walletconnect-license.js && vite build",
+    "dev": "node scripts/prepare-balmz-evm-artifact.js && vite",
+    "build": "node scripts/prepare-balmz-evm-artifact.js --force && node scripts/copy-walletconnect-license.js && vite build",
     "test:network-selection": "node --test src/network-selection.test.js",
     "preview": "vite preview",
     "cap:add:android": "cap add android",
