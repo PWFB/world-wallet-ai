@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { formatEther } from "ethers";
+import { Contract, JsonRpcProvider, formatEther, parseEther } from "ethers";
 import { getNeonAccessToken } from "./auth-client.js";
 import { isUsableNeonAccessToken } from "./neon-token.js";
 import BALMZ_TOKEN_ARTIFACT from "./generated/balmz-token-artifact.json";
@@ -27,6 +27,55 @@ async function adminAuthHeaders(accessToken) {
 function bnb(value) {
   try { return Number(formatEther(BigInt(value))).toLocaleString("en-US", { maximumFractionDigits: 6 }); }
   catch { return "Unavailable"; }
+}
+
+const BNB_MAINNET_RPCS = [
+  "https://bsc-dataseed.bnbchain.org",
+  "https://bsc-rpc.publicnode.com",
+];
+
+async function independentlyVerifyBnbToken(tokenAddress) {
+  const observations = await Promise.all(BNB_MAINNET_RPCS.map(async url => {
+    const provider = new JsonRpcProvider(url, 56);
+    const network = await provider.getNetwork();
+    if (Number(network.chainId) !== 56) throw new Error("A verification RPC did not identify BNB Chain Mainnet (chain ID 56).");
+    const code = await provider.getCode(tokenAddress);
+    if (!code || code === "0x") throw new Error("A verification RPC returned no contract bytecode for the new BALMZ address.");
+    const token = new Contract(tokenAddress, BALMZ_TOKEN_ARTIFACT.abi, provider);
+    const [name, symbol, decimals, totalSupply, liquidBalance, reserveBalance] = await Promise.all([
+      token.name(),
+      token.symbol(),
+      token.decimals(),
+      token.totalSupply(),
+      token.balanceOf(BALMZ_APPROVED_EVM_DEPLOYER),
+      token.RESERVE_MINTED_SUPPLY(),
+    ]);
+    if (name !== "BALMZ Token" || symbol !== "BALMZ" || Number(decimals) !== 18 ||
+        totalSupply !== parseEther("10000000000") ||
+        liquidBalance !== parseEther("10000000000") || reserveBalance !== 0n) {
+      throw new Error("An independent RPC returned token state outside the exact approved BNB allocation.");
+    }
+    return Object.freeze({
+      chainId: Number(network.chainId),
+      tokenAddress,
+      contractCodeBytes: (code.length - 2) / 2,
+      name,
+      symbol,
+      decimals: Number(decimals),
+      totalSupply: formatEther(totalSupply),
+      liquidBalance: formatEther(liquidBalance),
+      reserveAllocation: formatEther(reserveBalance),
+    });
+  }));
+  if (JSON.stringify(observations[0]) !== JSON.stringify(observations[1])) {
+    throw new Error("The two independent BNB RPC providers returned different BALMZ contract state.");
+  }
+  return Object.freeze({
+    providers: BNB_MAINNET_RPCS,
+    observations,
+    verified: true,
+    verifiedAt: new Date().toISOString(),
+  });
 }
 
 export default function BalmzBnbMainnetDeployPanel({ accessToken, apiBaseUrl }) {
@@ -116,8 +165,15 @@ export default function BalmzBnbMainnetDeployPanel({ accessToken, apiBaseUrl }) 
         preflight,
         ownerConfirmed: true,
       });
-      setDeployment(result);
-      setNotice("BNB deployment transaction mined and contract state checked by the connected wallet RPC. Independent second-provider verification and backend registration are still required.");
+      setDeployment({ ...result, independentRpcVerification: false, independentRpcError: "" });
+      try {
+        const independent = await independentlyVerifyBnbToken(result.tokenAddress);
+        setDeployment({ ...result, independentRpcVerification: true, independentRpcEvidence: independent, independentRpcError: "" });
+        setNotice("BNB deployment mined. Both independent Mainnet RPC providers agree on chain ID, contract code, BALMZ identity, 18 decimals and the exact 10B supply.");
+      } catch (verificationError) {
+        setDeployment({ ...result, independentRpcVerification: false, independentRpcError: verificationError.message || "Independent RPC verification is pending." });
+        setNotice("BNB deployment succeeded and the address/receipt are preserved, but independent verification is incomplete. Do not retry deployment or register the contract yet.");
+      }
     } catch (cause) {
       setError(cause.message || "BNB deployment did not complete.");
     } finally { setBusy(false); }
@@ -159,8 +215,10 @@ export default function BalmzBnbMainnetDeployPanel({ accessToken, apiBaseUrl }) 
     {deployment && <div className="tool-list">
       <div className="tool-row"><div><b>BNB token contract</b><small>{deployment.tokenAddress}</small><a href={"https://bscscan.com/address/" + deployment.tokenAddress} target="_blank" rel="noopener noreferrer">Open BscScan ↗</a></div><strong>Created</strong></div>
       <div className="tool-row"><div><b>Deployment transaction</b><small>{deployment.transactionHash}</small><a href={"https://bscscan.com/tx/" + deployment.transactionHash} target="_blank" rel="noopener noreferrer">Open transaction ↗</a></div><strong>{deployment.blockNumber ? "Mined" : "Submitted"}</strong></div>
-      <div className="tool-row"><div><b>On-chain state read by wallet RPC</b><small>{deployment.totalSupply} BALMZ · {deployment.decimals} decimals</small></div><strong>{deployment.stateVerified ? "State matched" : "Not verified"}</strong></div>
-      <p className="security-note">This result is not yet an independent two-RPC verification. Keep BNB registry status pending and do not enable balances, presale, delivery or public launch until an independent provider confirms chain ID 56, bytecode, name, symbol, decimals and exact supply.</p>
+      <div className="tool-row"><div><b>On-chain state read by wallet RPC</b><small>{deployment.totalSupply} BALMZ · {deployment.decimals} decimals</small></div><strong>{deployment.independentRpcVerification ? "2-RPC verified" : deployment.stateVerified ? "Wallet RPC matched" : "Not verified"}</strong></div>
+      {deployment.independentRpcEvidence && <div className="tool-row"><div><b>Independent RPC evidence</b><small>{deployment.independentRpcEvidence.providers.join(" + ")} · checked {new Date(deployment.independentRpcEvidence.verifiedAt).toLocaleString()}</small><small>Both providers observed chain ID 56, deployed bytecode, BALMZ Token / BALMZ, 18 decimals, 10B total supply and 10B deployer balance.</small></div><strong className="positive">PASS</strong></div>}
+      {deployment.independentRpcError && <div className="feature-error" role="alert">{deployment.independentRpcError}</div>}
+      <p className="security-note">The independent RPC check is an on-chain state corroboration, not a smart-contract security audit. The production backend registry still requires a separately reviewed update. Do not enable balances, presale, delivery, liquidity, listing or public launch until full release checks pass.</p>
     </div>}
     <p className="presale-warning">No presale or delivery settings are changed by this deployment. Do not share private keys, seed phrases, PINs or OTPs.</p>
   </article>;
