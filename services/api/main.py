@@ -195,6 +195,7 @@ BALMZ_SEPOLIA_CONTRACT = os.getenv("WORLD_WALLET_BALMZ_SEPOLIA_CONTRACT", "").st
 BALMZ_BNB_CONTRACT = os.getenv("WORLD_WALLET_BALMZ_BNB_CONTRACT", "").strip()
 
 DEFAULT_TRUSTED_ORIGINS = [
+    "https://world-wallet-ai-frontend-5ucs.onrender.com",
     "https://world-wallet-ai-frontend.onrender.com",
     "http://localhost:5173",
     "http://localhost:4173",
@@ -215,7 +216,11 @@ def _build_trusted_origins(configured_value: str | None = None):
     if not configured:
         return DEFAULT_TRUSTED_ORIGINS.copy()
     # Do not silently broaden a production allowlist to localhost origins.
-    return list(dict.fromkeys([*configured, "https://world-wallet-ai-frontend.onrender.com"]))
+    return list(dict.fromkeys([
+        *configured,
+        "https://world-wallet-ai-frontend-5ucs.onrender.com",
+        "https://world-wallet-ai-frontend.onrender.com",
+    ]))
 
 
 TRUSTED_ORIGINS = _build_trusted_origins()
