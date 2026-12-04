@@ -6,3 +6,4 @@ contracts/artifacts/
 contracts/cache/
 # Contract deployment secrets
 contracts/.env
+apps/web/src/generated/balmz-token-artifact.json

@@ -14,6 +14,7 @@ import { validatePortfolioRefreshResponse } from "./portfolio-refresh-response.j
 import { signPreparedSolanaDelivery } from "./solana-delivery-wallet.js";
 
 const BalmzMainnetMintAdminPanel = lazy(() => import("./BalmzMainnetMintAdminPanel.jsx"));
+const BalmzBnbMainnetDeployPanel = lazy(() => import("./BalmzBnbMainnetDeployPanel.jsx"));
 const WalletVault = lazy(() => import("./WalletVault.jsx"));
 const ContractTools = lazy(() => import("./ContractTools.jsx"));
 const WalletSafetyLayer = lazy(() => import("./WalletSafetyLayer.jsx"));
@@ -2844,6 +2845,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
       </article>
 
       <BalmzDeliveryAdminPanel accessToken={accessToken} apiBaseUrl={apiBaseUrl} />
+      <BalmzBnbMainnetDeployPanel accessToken={accessToken} apiBaseUrl={apiBaseUrl} />
       <BalmzMainnetMintAdminPanel accessToken={accessToken} apiBaseUrl={apiBaseUrl} />
 
       <article className="panel presale-scope-panel">
