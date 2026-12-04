@@ -519,10 +519,10 @@ function App() {
   const [user, setUser] = useState(null);
   const accountUserId = String(user?.id || user?.userId || user?.user_id || user?.sub || "");
   useEffect(() => {
-    if (!accountUserId) {
-      setActive("Dashboard");
-      return;
-    }
+    // Authentication restores asynchronously. Do not overwrite a deep-linked
+    // page with Dashboard while the account identity is still loading; doing
+    // so would also replace the URL hash before the per-account page is read.
+    if (!accountUserId) return;
     try {
       setActive(readAccountWalletPage(localStorage, accountUserId, allWalletPages, window.location.hash));
     } catch {
