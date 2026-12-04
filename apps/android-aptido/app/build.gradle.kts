@@ -17,12 +17,12 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
         ndk {
             abiFilters += setOf("arm64-v8a")
         }
-        buildConfigField("String", "API_BASE_URL", "\"https://world-wallet-ai-backend.onrender.com\"")
+        buildConfigField("String", "API_BASE_URL", "\"https://world-wallet-ai-backend-7mcd.onrender.com\"")
     }
 
     buildFeatures {
