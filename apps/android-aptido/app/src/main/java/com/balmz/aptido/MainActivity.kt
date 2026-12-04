@@ -1991,6 +1991,7 @@ private fun HomePanel(
     onRefreshBalances: () -> Unit,
     onNavigate: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val walletObject = wallet.optJSONObject("wallet") ?: JSONObject()
     val walletNumber = walletObject.optString("wallet_number").ifBlank { "Not assigned" }
     val user = wallet.optJSONObject("user") ?: JSONObject()
