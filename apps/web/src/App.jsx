@@ -37,7 +37,7 @@ function WorldGlobeLogo({ compact = false }) {
     src="/world-wallet-ai-logo.svg" alt="World Wallet AI gold W shield logo" />;
 }
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "https://world-wallet-ai-backend.onrender.com").replace(/\/$/, "");
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "https://world-wallet-ai-backend-7mcd.onrender.com").replace(/\/$/, "");
 const TOKEN_KEY = "world_wallet_access_token";
 const EXPLICIT_LOGOUT_KEY = "world_wallet_explicit_logout";
 
@@ -167,6 +167,25 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = BALANCE_VERIFICAT
   } catch (error) {
     if (error?.name === "AbortError") {
       throw new Error("Verified Mainnet balance verification timed out after 20 seconds. Balance is unavailable; retry after checking network or RPC connectivity.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+const AUTH_REQUEST_TIMEOUT_MS = 25000;
+
+async function fetchAuthJson(url, options = {}, description = "Authentication request") {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), AUTH_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const data = await response.json().catch(() => ({}));
+    return { response, data };
+  } catch (error) {
+    if (controller.signal.aborted || error?.name === "AbortError") {
+      throw new Error(description + " timed out. Please check your connection and try again.");
     }
     throw error;
   } finally {
@@ -684,13 +703,12 @@ function App() {
 
     // Register this browser with a revocable HttpOnly device cookie. The cookie
     // can only identify the account for PIN verification; it cannot call wallet APIs.
-    const response = await fetch(API_BASE_URL + "/api/v1/security/pin/device", {
+    const { response, data } = await fetchAuthJson(API_BASE_URL + "/api/v1/security/pin/device", {
       method: "POST",
       headers: { Authorization: "Bearer " + token },
       credentials: "include",
       cache: "no-store",
-    });
-    const data = await response.json().catch(() => ({}));
+    }, "Secure PIN setup");
     if (!response.ok || !data.active) {
       throw new Error(data.detail || "This device could not be prepared for secure PIN login.");
     }
@@ -1878,13 +1896,12 @@ function App() {
 
       // Use one authenticated backend relay for both desktop and mobile. This
       // avoids a browser SDK cookie/JWT race and returns a JWT the API verifies.
-      const relayResponse = await fetch(API_BASE_URL + "/api/v1/auth/neon/password", {
+      const { response: relayResponse, data: relayData } = await fetchAuthJson(API_BASE_URL + "/api/v1/auth/neon/password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password: loginPassword }),
         cache: "no-store",
-      });
-      const relayData = await relayResponse.json().catch(() => ({}));
+      }, "Email and password sign-in");
       if (!relayResponse.ok) throw new Error(relayData.detail || "Email or password was not accepted.");
       const token = relayData.access_token || "";
       if (!isUsableNeonAccessToken(token)) {
