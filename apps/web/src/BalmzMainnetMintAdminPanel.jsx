@@ -73,7 +73,7 @@ async function verifyMintAtRpc(connection, { signature, mintAddress, tokenAccoun
     const start = offset + 4;
     const end = start + length;
     if (end > metadataBytes.length) throw new Error("The Metaplex metadata string exceeds the account data.");
-    return { value: new TextDecoder().decode(metadataBytes.slice(start, end)).replace(/\\0+$/g, ""), next: end };
+    return { value: new TextDecoder().decode(metadataBytes.slice(start, end)).replace(/\0+$/g, ""), next: end };
   }
   const metadataName = readMetadataString(65);
   const metadataSymbol = readMetadataString(metadataName.next);
