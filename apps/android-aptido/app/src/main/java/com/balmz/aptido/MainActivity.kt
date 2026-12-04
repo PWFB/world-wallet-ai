@@ -1059,6 +1059,7 @@ private fun AptidoApp(
             onCopyExternalBridgeUrl = { copyExternalBridgeUrl() },
             onStartBinanceOwnershipProof = { proof -> startBinanceOwnershipProof(proof) },
             verifiedAssets = verifiedAssets,
+            addresses = walletAddresses,
             balanceMessage = balanceMessage,
             balanceBusy = balanceBusy,
             chat = chat,
@@ -1984,6 +1985,7 @@ private fun DownloadsPanel() {
 private fun HomePanel(
     wallet: JSONObject,
     verifiedAssets: List<AssetLine>,
+    addresses: List<WalletAddressLine>,
     balanceMessage: String,
     balanceBusy: Boolean,
     onRefreshBalances: () -> Unit,
