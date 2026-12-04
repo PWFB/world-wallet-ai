@@ -2014,6 +2014,48 @@ private fun HomePanel(
             }
         }
         item {
+            Column(
+                modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Mainnet wallet addresses", color = Paper, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Your public receiving addresses for the active wallet. Ethereum and BNB Chain share the same EVM address; Solana and Bitcoin use separate addresses.", color = Muted, fontSize = 11.sp)
+                val mainnetRows = listOf(
+                    "Ethereum Mainnet" to "ethereum",
+                    "BNB Chain Mainnet" to "bnb",
+                    "Solana Mainnet" to "solana_mainnet",
+                    "Bitcoin Mainnet" to "bitcoin"
+                )
+                mainnetRows.forEach { (label, network) ->
+                    val entry = addresses.firstOrNull { it.network.equals(network, ignoreCase = true) }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().background(PanelLight, RoundedCornerShape(12.dp)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(label, color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        if (entry == null) {
+                            Text("Address not attached to this wallet yet.", color = Muted, fontSize = 11.sp)
+                        } else {
+                            Text(entry.address, color = Paper, fontSize = 11.sp)
+                            Text(
+                                if (entry.ownershipVerified) "Ownership verified" else "Address attached · ownership not verified",
+                                color = if (entry.ownershipVerified) Green else Orange,
+                                fontSize = 10.sp
+                            )
+                            TextButton(onClick = {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                    as? android.content.ClipboardManager
+                                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(label, entry.address))
+                            }) { Text("Copy $label address", color = Orange, fontSize = 10.sp) }
+                        }
+                    }
+                }
+                TextButton(onClick = { onNavigate("Wallets") }) {
+                    Text("Manage all wallet addresses", color = Orange, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().clickable { onNavigate("Wallets") }) {
                 Text("On-chain wallet balances", color = Paper, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text(verifiedAssets.count { it.verified }.toString() + " verified", color = Muted, fontSize = 11.sp)
