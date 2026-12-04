@@ -7,6 +7,9 @@ import {
   BALMZ_SOLANA_MAINNET_SUPPLY_BASE_UNITS,
   SOLANA_CLASSIC_TOKEN_PROGRAM_ID,
   SOLANA_MAINNET_GENESIS_HASH,
+  SOLANA_TOKEN_METADATA_PROGRAM_ID,
+  BALMZ_SOLANA_METADATA_URI,
+  deriveBalmzSolanaMetadataAddress,
   prepareSolanaMainnetBalmzMint,
 } from "./solana-mainnet-mint.js";
 
@@ -40,13 +43,16 @@ async function verifyMintAtRpc(connection, { signature, mintAddress, tokenAccoun
   if (genesisHash !== SOLANA_MAINNET_GENESIS_HASH) throw new Error("An RPC source is not Solana Mainnet-beta.");
   const mintKey = new PublicKey(mintAddress);
   const tokenAccountKey = new PublicKey(tokenAccountAddress);
-  const [mintResponse, tokenResponse, statusResponse] = await Promise.all([
+  const metadataKey = new PublicKey(deriveBalmzSolanaMetadataAddress(mintAddress));
+  const [mintResponse, tokenResponse, metadataResponse, statusResponse] = await Promise.all([
     connection.getParsedAccountInfo(mintKey, "finalized"),
     connection.getParsedAccountInfo(tokenAccountKey, "finalized"),
+    connection.getAccountInfo(metadataKey, "finalized"),
     connection.getSignatureStatuses([signature], { searchTransactionHistory: true }),
   ]);
   const mintAccount = mintResponse.value;
   const tokenAccount = tokenResponse.value;
+  const metadataAccount = metadataResponse;
   const signatureStatus = statusResponse.value?.[0];
   if (!mintAccount || mintAccount.owner.toBase58() !== SOLANA_CLASSIC_TOKEN_PROGRAM_ID) {
     throw new Error("The mint account is missing or is not owned by the classic SPL Token Program.");
@@ -57,6 +63,24 @@ async function verifyMintAtRpc(connection, { signature, mintAddress, tokenAccoun
   const mintInfo = mintAccount.data?.parsed?.info;
   const tokenInfo = tokenAccount.data?.parsed?.info;
   if (!mintInfo || !tokenInfo) throw new Error("The RPC did not return parsed SPL mint and token-account state.");
+  if (!metadataAccount || metadataAccount.owner.toBase58() !== SOLANA_TOKEN_METADATA_PROGRAM_ID) {
+    throw new Error("The Metaplex metadata PDA is missing or is not owned by the canonical metadata program.");
+  }
+  const metadataBytes = metadataAccount.data;
+  function readMetadataString(offset) {
+    if (offset + 4 > metadataBytes.length) throw new Error("The Metaplex metadata account is truncated.");
+    const length = new DataView(metadataBytes.buffer, metadataBytes.byteOffset + offset, 4).getUint32(0, true);
+    const start = offset + 4;
+    const end = start + length;
+    if (end > metadataBytes.length) throw new Error("The Metaplex metadata string exceeds the account data.");
+    return { value: new TextDecoder().decode(metadataBytes.slice(start, end)).replace(/\\0+$/g, ""), next: end };
+  }
+  const metadataName = readMetadataString(65);
+  const metadataSymbol = readMetadataString(metadataName.next);
+  const metadataUri = readMetadataString(metadataSymbol.next);
+  if (metadataName.value !== "BALMZ" || metadataSymbol.value !== "BALMZ" || metadataUri.value !== BALMZ_SOLANA_METADATA_URI) {
+    throw new Error("The finalized Metaplex metadata does not match the approved BALMZ name, symbol and canonical URI.");
+  }
   if (Number(mintInfo.decimals) !== 9 ||
       String(mintInfo.supply) !== BALMZ_SOLANA_MAINNET_SUPPLY_BASE_UNITS.toString() ||
       mintInfo.isInitialized !== true ||
@@ -81,6 +105,8 @@ async function verifyMintAtRpc(connection, { signature, mintAddress, tokenAccoun
     decimals: Number(mintInfo.decimals),
     mintAuthority: mintInfo.mintAuthority,
     freezeAuthority: mintInfo.freezeAuthority,
+    metadataAddress: metadataKey.toBase58(),
+    metadataUri: BALMZ_SOLANA_METADATA_URI,
     finalized: true,
   };
 }
@@ -262,7 +288,8 @@ export default function BalmzMainnetMintAdminPanel({ accessToken, apiBaseUrl }) 
     <div className="tool-row"><div><b>Fixed supply</b><small>9 decimals · the 1B initial presale tranche remains inside this allocation</small></div><strong>{BALMZ_SOLANA_MAINNET_SUPPLY.toLocaleString("en-US")} BALMZ-SOL</strong></div>
     {signedMint && <div className="tool-list">
       <div className="tool-row"><div><b>Mint address</b><small>{signedMint.mintAddress}</small><a href={"https://explorer.solana.com/address/" + signedMint.mintAddress} target="_blank" rel="noopener noreferrer">Open Mainnet explorer ↗</a></div><strong>{signedMint.broadcasted ? "Submitted" : "Prepared"}</strong></div>
-      <div className="tool-row"><div><b>Metaplex token metadata</b><small>{BALMZ_SOLANA_METADATA_URI}</small><a href={"https://explorer.solana.com/address/" + signedMint.mintAddress} target="_blank" rel="noopener noreferrer">Open mint metadata on Mainnet explorer ↗</a></div></div>\n      <div className="tool-row"><div><b>Distribution token account</b><small>{signedMint.distributionTokenAccount}</small><a href={"https://explorer.solana.com/address/" + signedMint.distributionTokenAccount} target="_blank" rel="noopener noreferrer">Open Mainnet explorer ↗</a></div></div>
+      <div className="tool-row"><div><b>Metaplex token metadata</b><small>{BALMZ_SOLANA_METADATA_URI}</small><a href={"https://explorer.solana.com/address/" + signedMint.mintAddress} target="_blank" rel="noopener noreferrer">Open mint metadata on Mainnet explorer ↗</a></div></div>
+      <div className="tool-row"><div><b>Distribution token account</b><small>{signedMint.distributionTokenAccount}</small><a href={"https://explorer.solana.com/address/" + signedMint.distributionTokenAccount} target="_blank" rel="noopener noreferrer">Open Mainnet explorer ↗</a></div></div>
       <div className="tool-row"><div><b>Mint-account rent quote</b><small>{signedMint.rentExemptLamports.toLocaleString("en-US")} lamports</small></div></div>
       <div className="tool-row"><div><b>Transaction status</b><small>{signedMint.verifiedOnTwoRpcs ? "Finalized · two RPC sources agree" : signedMint.broadcasted ? "Submitted · final verification pending" : "Signed locally · not broadcast"}</small></div><strong>{signedMint.verifiedOnTwoRpcs ? "Verified" : signedMint.broadcasted ? "Pending" : "Awaiting authorization"}</strong></div>
       {signedMint.signature && <div className="tool-row"><div><b>Finalized transaction signature</b><small>{signedMint.signature}</small><a href={"https://explorer.solana.com/tx/" + signedMint.signature} target="_blank" rel="noopener noreferrer">Open transaction ↗</a></div></div>}
