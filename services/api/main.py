@@ -1791,12 +1791,17 @@ def wallet_security_pin_recovery_complete(
 
 
 def _neon_auth_origin():
-    # The production Neon Auth instance is explicitly trusted for the Render
-    # frontend origin. Prefer that origin even when additional app origins are
-    # configured for CORS, because Neon Auth maintains its own trusted-domain list.
-    production_origin = "https://world-wallet-ai-frontend.onrender.com"
-    if production_origin in TRUSTED_ORIGINS:
-        return production_origin
+    # The active production frontend has a generated Render hostname. Prefer
+    # that exact origin for server-side Neon Auth relays; using the retired
+    # hostname causes email/password relays and OAuth token exchanges to send
+    # the wrong Origin even though the browser returned to the current app.
+    production_origins = (
+        "https://world-wallet-ai-frontend-5ucs.onrender.com",
+        "https://world-wallet-ai-frontend.onrender.com",
+    )
+    for origin in production_origins:
+        if origin in TRUSTED_ORIGINS:
+            return origin
     return TRUSTED_ORIGINS[0] if TRUSTED_ORIGINS else "http://localhost:5173"
 
 
