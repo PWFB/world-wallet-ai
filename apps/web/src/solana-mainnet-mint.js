@@ -14,6 +14,51 @@ export const BALMZ_SOLANA_DECIMALS = 9;
 export const BALMZ_SOLANA_MAINNET_SUPPLY = 10_000_000_000n;
 export const BALMZ_SOLANA_MAINNET_SUPPLY_BASE_UNITS = BALMZ_SOLANA_MAINNET_SUPPLY * (10n ** BigInt(BALMZ_SOLANA_DECIMALS));
 const MINT_ACCOUNT_SIZE = 82;
+export const SOLANA_TOKEN_METADATA_PROGRAM_ID = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s";
+export const BALMZ_SOLANA_METADATA_URI = "https://raw.githubusercontent.com/PWFB/world-wallet-ai/73f2bd8bd63542cb3de0fae4f0ab5a7746729a4d/assets/balmz/solana-token-metadata.json";
+
+function encodeBorshString(value) {
+  const bytes = new TextEncoder().encode(value);
+  const length = new Uint8Array(4);
+  new DataView(length.buffer).setUint32(0, bytes.length, true);
+  return [length, bytes];
+}
+
+function createMetadataAccountV3Instruction({ mint, authority, payer, metadataProgram }) {
+  const [metadata] = PublicKey.findProgramAddressSync(
+    [new TextEncoder().encode("metadata"), metadataProgram.toBytes(), mint.toBytes()],
+    metadataProgram,
+  );
+  const fields = [
+    ...encodeBorshString("BALMZ"),
+    ...encodeBorshString("BALMZ"),
+    ...encodeBorshString(BALMZ_SOLANA_METADATA_URI),
+  ];
+  const data = new Uint8Array([
+    33, // CreateMetadataAccountV3
+    ...fields.flatMap(part => Array.from(part)),
+    0, 0, // seller fee basis points
+    0, // creators: None
+    0, // collection: None
+    0, // uses: None
+    1, // isMutable
+    0, // collection details: None
+  ]);
+  return new TransactionInstruction({
+    programId: metadataProgram,
+    keys: [
+      { pubkey: metadata, isSigner: false, isWritable: true },
+      { pubkey: mint, isSigner: false, isWritable: false },
+      { pubkey: authority, isSigner: true, isWritable: false },
+      { pubkey: payer, isSigner: true, isWritable: true },
+      { pubkey: authority, isSigner: true, isWritable: false },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      { pubkey: SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false },
+    ],
+    data,
+  });
+}
+
 const U64_MAX = (1n << 64n) - 1n;
 
 function canonicalPublicKey(value, field) {
@@ -121,7 +166,7 @@ export async function prepareSolanaMainnetBalmzMint({
   }
 
   const tokenProgram = new PublicKey(SOLANA_CLASSIC_TOKEN_PROGRAM_ID);
-  const associatedProgram = new PublicKey(SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID);
+  const associatedProgram = new PublicKey(SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID);\n  const metadataProgram = new PublicKey(SOLANA_TOKEN_METADATA_PROGRAM_ID);
   const mintKeypair = Keypair.generate();
   const mint = mintKeypair.publicKey;
   const distributionAta = deriveAssociatedTokenAddress(distributionOwner, mint, tokenProgram, associatedProgram);

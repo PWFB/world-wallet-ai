@@ -38,7 +38,8 @@
       "mintTransaction": null,
       "decimals": 9,
       "observedSupply": null,
-      "status": "mint_and_verification_pending"
+      "status": "mint_and_verification_pending",
+      "tokenMetadataUri": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/73f2bd8bd63542cb3de0fae4f0ab5a7746729a4d/assets/balmz/solana-token-metadata.json"
     },
     "solanaDevnet": {
       "mintAddress": "HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF",
@@ -64,7 +65,8 @@
     "canonicalWebsite": null,
     "immutableMetadataUri": null,
     "immutableImageUri": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/41e2cb4d10ac46ed7f82e5bd5bb63c44d3b5be7f/assets/balmz/balmz-logo.svg",
-    "status": "public-commit-pinned-image_and_metadata_commit_pinned"
+    "status": "public-commit-pinned-image_and_metadata_commit_pinned",
+    "solanaTokenMetadataStatus": "commit_pinned_json_prepared; mainnet_mint_pending"
   },
   "market": {
     "price": null,
