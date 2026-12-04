@@ -56,7 +56,7 @@ test("prepares a signed Mainnet-only 10B BALMZ mint without broadcasting", async
   assert.equal(transaction.instructions[1].data[1], 9);
   assert.equal(transaction.instructions[1].data[34], 1); // Retained freeze authority pending independent verification
   assert.equal(transaction.instructions[4].data[0], 0x0d); // MintToChecked
-  assert.equal(new DataView(transaction.instructions[3].data.buffer, transaction.instructions[3].data.byteOffset).getBigUint64(1, true), BALMZ_SOLANA_MAINNET_SUPPLY_BASE_UNITS);
+  assert.equal(new DataView(transaction.instructions[4].data.buffer, transaction.instructions[4].data.byteOffset).getBigUint64(1, true), BALMZ_SOLANA_MAINNET_SUPPLY_BASE_UNITS);
   assert.equal(transaction.instructions[4].data[9], 9);
   assert.equal(transaction.instructions.length, 5); // No authority revocation before independent on-chain verification.
   assert.equal(transaction.verifySignatures(), true);
