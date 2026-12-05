@@ -347,8 +347,7 @@ function GeminiIntegration({ accessToken, apiBaseUrl }) {
         <button type="button" className="primary" disabled={busy || !status?.configured} onClick={runTest}>{busy ? "Testing Gemini…" : "Test Gemini connection"}</button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12, marginTop: 20 }}>
-        <div><span style={muted}>Provider</span><div style={{ fontWeight: 700, marginTop: 5 }}>Google Gemini</div></div>
-        <div><span style={muted}>API key</span><div style={{ fontWeight: 700, marginTop: 5 }}>{status?.configured ? "Present · hidden" : status ? "Not configured" : "Checking…"}</div></div>
+        <div><span style={muted}>Provider</span><div style={{ fontWeight: 700, marginTop: 5 }}>Google Gemini</div></div>        <div><span style={muted}>API key</span><div style={{ fontWeight: 700, marginTop: 5 }}>{status?.configured ? "Present · hidden" : status ? "Not configured" : "Checking…"}</div></div>
         <div><span style={muted}>Model</span><div style={{ fontWeight: 700, marginTop: 5 }}>{status?.model || "gemini-3.8-flash"}</div></div>
         <div><span style={muted}>Connection test</span><div style={{ fontWeight: 700, marginTop: 5 }}>{result?.success ? "Passed" : "Not tested"}</div></div>
       </div>
@@ -697,8 +696,7 @@ function App() {
   const [passwordResetToken, setPasswordResetToken] = useState(() => new URLSearchParams(window.location.search).get("token") || "");
   const [resetPassword, setResetPassword] = useState("");
   const [resetPasswordConfirm, setResetPasswordConfirm] = useState("");
-  const [recoveryMode, setRecoveryMode] = useState(() => Boolean(new URLSearchParams(window.location.search).get("token")));
-  async function beginSecurityPinGate(token, signedInUser = null) {
+  const [recoveryMode, setRecoveryMode] = useState(() => Boolean(new URLSearchParams(window.location.search).get("token")));  async function beginSecurityPinGate(token, signedInUser = null) {
     if (typeof token !== "string" || !token.trim()) throw new Error("Secure account session is invalid.");
 
     // Register this browser with a revocable HttpOnly device cookie. The cookie
@@ -981,41 +979,12 @@ function App() {
       }
 
       if (persistedToken.startsWith("wwpin_")) {
-        let pinSessionResponse = null;
-        let pinSessionData = {};
-        const pinSessionController = new AbortController();
-        const pinSessionTimeout = window.setTimeout(() => pinSessionController.abort(), 7000);
-        try {
-          pinSessionResponse = await fetch(API_BASE_URL + "/api/v1/security/pin/session", {
-            headers: { Authorization: "Bearer " + persistedToken, Accept: "application/json" },
-            cache: "no-store",
-            signal: pinSessionController.signal,
-          });
-          pinSessionData = await pinSessionResponse.json().catch(() => ({}));
-          if (pinSessionResponse.ok && pinSessionData.active) {
-            if (!cancelled) {
-              setAccessToken(persistedToken);
-              if (pinSessionData.user) setUser(pinSessionData.user);
-              setShowLogin(false);
-              setAuthRestoring(false);
-            }
-            return;
-          }
-        } catch {
-          // A slow/cold backend is not proof that the saved PIN session is invalid.
-          // Keep the token and continue to the HttpOnly device-cookie recovery path.
-        } finally {
-          window.clearTimeout(pinSessionTimeout);
-        }
-
-        // Clear the saved token only after an explicit authentication rejection.
-        // Network errors, timeouts, and 5xx responses must preserve the session.
-        if (pinSessionResponse &&
-            (pinSessionResponse.status === 401 || pinSessionResponse.status === 403 ||
-             (pinSessionResponse.ok && pinSessionData.active === false))) {
-          try { localStorage.removeItem(TOKEN_KEY); } catch {}
-          persistedToken = "";
-        }
+        // A PIN session is valid for up to 12 hours, but it must never be
+        // silently restored after a fresh app load. Keep only the HttpOnly
+        // registered-device cookie for account identification; the device
+        // recovery path below always opens the six-digit PIN gate.
+        try { localStorage.removeItem(TOKEN_KEY); } catch {}
+        persistedToken = "";
       }
 
       if (persistedToken && isUsableNeonAccessToken(persistedToken)) {
@@ -1047,8 +1016,7 @@ function App() {
       // Full account sign-out revokes the device cookie. A normal wallet lock
       // keeps it so this same browser can return directly to the six-digit PIN.
       if (explicitlyLoggedOut && !socialReturn) {
-        if (!cancelled) setAuthRestoring(false);
-        return;
+        if (!cancelled) setAuthRestoring(false);        return;
       }
 
       // This is the returning-device path: no Gmail/password prompt is needed,
@@ -1397,8 +1365,7 @@ function App() {
     const authHeaders = { Authorization: "Bearer " + accessToken };
     async function loadPerformance(recordSnapshot = false) {
       try {
-        if (recordSnapshot && hasVerifiedMainnetBalance) {
-          // Never append a new production performance point until a Mainnet
+        if (recordSnapshot && hasVerifiedMainnetBalance) {          // Never append a new production performance point until a Mainnet
           // chain balance has been read successfully in this session.
           await fetch(API_BASE_URL + "/api/v1/portfolio/performance/snapshot", {
             method: "POST",
@@ -1747,8 +1714,7 @@ function App() {
       while (node && node !== document.body) {
         if (node.scrollHeight > node.clientHeight + 4) return node.scrollTop <= 2;
         node = node.parentElement;
-      }
-      return window.scrollY <= 2;
+      }      return window.scrollY <= 2;
     };
     const onTouchStart = event => {
       if (event.touches?.length === 1 && isAtTop(event.target)) dashboardTouchStartY.current = event.touches[0].clientY;
@@ -2097,8 +2063,7 @@ function App() {
         });
       }
       const deviceData = await deviceResponse.json().catch(() => ({}));
-      if (!deviceResponse.ok || !deviceData.active) {
-        throw new Error(deviceData.detail || "Could not prepare this device for PIN-only return. Your wallet is still unlocked.");
+      if (!deviceResponse.ok || !deviceData.active) {        throw new Error(deviceData.detail || "Could not prepare this device for PIN-only return. Your wallet is still unlocked.");
       }
 
       const lockResponse = await fetch(API_BASE_URL + "/api/v1/security/pin/lock", {
@@ -2447,8 +2412,7 @@ function App() {
 
         <section className="mobile-root-menu" aria-label="Root wallet and page hub">
           <div className="mobile-root-card">
-            <span className="mobile-root-card-icon" aria-hidden="true">⌘</span>
-            <div><small>WORLD WALLET AI</small><b>Root</b><span>All wallet pages and tools in one place</span></div>
+            <span className="mobile-root-card-icon" aria-hidden="true">⌘</span>            <div><small>WORLD WALLET AI</small><b>Root</b><span>All wallet pages and tools in one place</span></div>
             <span className="mobile-root-card-tag">HUB</span>
           </div>
           <label className="mobile-root-search">
@@ -2797,8 +2761,7 @@ function App() {
                   })() : performance.points.length === 1 ? (
                     <div className="live-chart-empty">First verified snapshot recorded at {performance.points[0].label || "the latest check"}. More snapshots are collected at 5-minute intervals while the dashboard is open.</div>
                   ) : (
-                    <div className="live-chart-empty">No complete verified USD valuation is available for this period yet. History starts when a full valuation can be verified.</div>
-                  )}
+                    <div className="live-chart-empty">No complete verified USD valuation is available for this period yet. History starts when a full valuation can be verified.</div>                  )}
                 </div>
                 <div className="chart-foot"><span>Source: timestamped wallet snapshots</span><span>{performance.points.length} recorded point{performance.points.length === 1 ? "" : "s"}</span></div>
               </article>
