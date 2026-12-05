@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import './design-system/tokens.css'
 import './index.css'
 
 class AppRecoveryBoundary extends React.Component {
