@@ -22,7 +22,7 @@ from anyio import to_thread
 
 import psycopg
 from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import Response, HTMLResponse
+from fastapi.responses import Response, HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
@@ -1214,9 +1214,12 @@ def neon_auth_user(token: str):
 
     name = str(claims.get("name") or "World Wallet User").strip() or "World Wallet User"
     user = get_user(email)
-    if not user or not user.get("wallet_id"):
-        # Heal existing Neon-auth profiles when their wallet row or active-wallet link
-        # is missing. provision_identity is idempotent and ensures the catalog exists.
+    if not user:
+        # A valid Neon identity is not sufficient for a World Wallet account.
+        # Only identities with an existing, approved application profile may enter.
+        raise HTTPException(status_code=403, detail="This World Wallet account has not been approved.")
+    if not user.get("wallet_id"):
+        # Heal an already-approved profile when wallet provisioning was interrupted.
         user = provision_identity(email, name=name, google_subject=subject)
     else:
         with db() as conn:
@@ -1858,6 +1861,9 @@ def _neon_auth_sign_in(path: str, body: dict):
             if not email:
                 raise HTTPException(status_code=502, detail="Neon Auth did not return a user identity.")
             name = str(auth_user.get("name") or "World Wallet User").strip() or "World Wallet User"
+            approved_user = get_user(email)
+            if not approved_user:
+                raise HTTPException(status_code=403, detail="This World Wallet account has not been approved.")
             user = provision_identity(email, name=name, google_subject=auth_user.get("id"))
             return {"access_token": token, "token_type": "bearer", "user": user, "mode": "neon_auth_relay"}
     except HTTPException:
@@ -1884,6 +1890,86 @@ def _neon_auth_post(path: str, body: dict):
         raise
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail="Unable to reach Neon Auth. Please try again.") from exc
+
+
+def _neon_webhook_b64url_decode(value: str) -> bytes:
+    value = str(value or "").strip()
+    if not value or not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        raise ValueError("Invalid webhook signature encoding")
+    return base64.urlsafe_b64decode(value + ("=" * (-len(value) % 4)))
+
+
+def _verify_neon_auth_webhook(raw_body: bytes, headers) -> dict:
+    signature = str(headers.get("x-neon-signature") or "").strip()
+    key_id = str(headers.get("x-neon-signature-kid") or "").strip()
+    timestamp = str(headers.get("x-neon-timestamp") or "").strip()
+    if not signature or not key_id or not timestamp:
+        raise ValueError("Missing Neon webhook signature headers")
+    if len(raw_body) > 65536:
+        raise ValueError("Neon webhook payload is too large")
+    try:
+        timestamp_ms = int(timestamp)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Invalid Neon webhook timestamp") from exc
+    if abs(int(time.time() * 1000) - timestamp_ms) > 5 * 60 * 1000:
+        raise ValueError("Neon webhook timestamp outside the allowed window")
+    parts = signature.split(".")
+    if len(parts) != 3 or parts[1] != "":
+        raise ValueError("Invalid detached Neon webhook signature")
+    protected_header = json.loads(_neon_webhook_b64url_decode(parts[0]).decode("utf-8"))
+    if protected_header.get("kid") != key_id or protected_header.get("alg") != "EdDSA":
+        raise ValueError("Neon webhook signing key mismatch")
+    if not NEON_JWKS_CLIENT:
+        raise ValueError("Neon Auth signing keys are not configured")
+    signing_key = NEON_JWKS_CLIENT.get_signing_key(key_id)
+    key_algorithm = str(getattr(signing_key, "algorithm_name", "") or "")
+    if key_algorithm and key_algorithm != "EdDSA":
+        raise ValueError("Unexpected Neon webhook signing algorithm")
+    payload_b64 = base64.urlsafe_b64encode(raw_body).rstrip(b"=").decode("ascii")
+    signature_payload = f"{timestamp}.{payload_b64}".encode("utf-8")
+    signature_payload_b64 = base64.urlsafe_b64encode(signature_payload).rstrip(b"=").decode("ascii")
+    signing_input = f"{parts[0]}.{signature_payload_b64}".encode("ascii")
+    signature_bytes = _neon_webhook_b64url_decode(parts[2])
+    try:
+        signing_key.key.verify(signature_bytes, signing_input)
+    except Exception as exc:
+        raise ValueError("Invalid Neon webhook signature") from exc
+    payload = json.loads(raw_body.decode("utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid Neon webhook payload")
+    return payload
+
+
+@app.post("/api/v1/auth/neon/webhook")
+async def neon_auth_webhook(request: Request):
+    try:
+        payload = _verify_neon_auth_webhook(await request.body(), request.headers)
+    except ValueError as exc:
+        logger.warning("Rejected Neon Auth webhook: %s", str(exc))
+        raise HTTPException(status_code=401, detail="Invalid Neon Auth webhook") from exc
+    except Exception as exc:
+        logger.warning("Neon Auth webhook verification unavailable: error_type=%s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Neon Auth webhook verification unavailable") from exc
+
+    event_type = str(payload.get("event_type") or "")
+    if event_type == "user.before_create":
+        user_data = payload.get("user") if isinstance(payload.get("user"), dict) else {}
+        email = str(user_data.get("email") or "").strip().lower()
+        if not email or "@" not in email:
+            return JSONResponse({"allowed": False, "error_code": "INVALID_IDENTITY",
+                                 "error_message": "A valid email address is required."})
+        try:
+            approved_user = get_user(email)
+        except Exception as exc:
+            logger.warning("Neon signup approval lookup failed: error_type=%s", type(exc).__name__)
+            raise HTTPException(status_code=503, detail="Account approval check is temporarily unavailable") from exc
+        if not approved_user:
+            return JSONResponse({"allowed": False, "error_code": "ACCOUNT_APPROVAL_REQUIRED",
+                                 "error_message": "World Wallet registration is closed. Contact the administrator for access."})
+        return JSONResponse({"allowed": True})
+    # The configured blocking event is user.before_create. Acknowledge any
+    # future non-blocking event safely without logging identity data.
+    return JSONResponse({"success": True})
 
 
 def session(user):
@@ -3281,56 +3367,8 @@ def _normalise_phone_number(value: str) -> str:
 
 @app.post("/api/v1/auth/neon/register")
 def neon_register(request: NeonAuthRegistration):
-    name = request.name.strip()
-    email = request.email.strip().lower()
-    if not name:
-        raise HTTPException(status_code=400, detail="Enter your name")
-    # Do not infer that verification is required solely from emailVerified:
-    # Neon can return false while email verification is disabled. Try to create
-    # the normal password session first; only show the OTP screen when Neon
-    # rejects sign-in as an unverified account.
-    payload = _neon_auth_post("/sign-up/email", {
-        "name": name,
-        "email": email,
-        "password": request.password,
-    })
-    auth_user = payload.get("user") if isinstance(payload.get("user"), dict) else {}
-    if not auth_user:
-        raise HTTPException(status_code=502, detail="Neon Auth did not return a user identity.")
-
-    try:
-        signed_in = _neon_auth_sign_in("/sign-in/email", {
-            "email": email,
-            "password": request.password,
-        })
-    except HTTPException as exc:
-        # The credentials are the same ones just accepted by sign-up. A 400,
-        # 401, or 403 here therefore indicates that Neon may be enforcing
-        # verification. Explicitly request the OTP before showing that screen.
-        if exc.status_code not in {400, 401, 403}:
-            raise
-        _neon_auth_post("/email-otp/send-verification-otp", {
-            "email": email,
-            "type": "email-verification",
-        })
-        return {
-            "verification_required": True,
-            "email": email,
-            "message": "A verification code has been sent to your email address.",
-        }
-
-    user = signed_in.get("user")
-    if isinstance(user, dict):
-        with db() as conn:
-            conn.execute(
-                "UPDATE users SET name=%s WHERE lower(email)=lower(%s)",
-                (name, email),
-            )
-            conn.commit()
-        refreshed = get_user(email)
-        if refreshed:
-            signed_in["user"] = refreshed
-    return signed_in
+    """Public registration is closed; new accounts require administrator provisioning."""
+    raise HTTPException(status_code=403, detail="World Wallet registration is currently closed.")
 
 
 @app.post("/api/v1/auth/neon/verify-email")
