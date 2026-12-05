@@ -1,0 +1,45 @@
+/*
+ * World Wallet AI design-system foundations.
+ * Tokens are additive and intentionally do not alter existing component styling.
+ * Feature migrations can adopt these variables incrementally.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Brand */
+  --ww-brand-orange: #ff7a18;
+  --ww-brand-orange-strong: #df6412;
+  --ww-brand-gold: #e8bd67;
+
+  /* Surfaces */
+  --ww-surface-canvas: #070d1d;
+  --ww-surface-raised: #0d192e;
+  --ww-surface-overlay: #101e33;
+  --ww-surface-input: #091426;
+
+  /* Text */
+  --ww-text-primary: #f4f7fb;
+  --ww-text-secondary: #a8b7cb;
+  --ww-text-muted: #667891;
+
+  /* Borders and states */
+  --ww-border-subtle: #17233c;
+  --ww-border-strong: #263954;
+  --ww-state-success: #22c55e;
+  --ww-state-warning: #f59e0b;
+  --ww-state-danger: #f87171;
+  --ww-focus-ring: 0 0 0 3px rgb(255 122 24 / 22%);
+
+  /* Layout */
+  --ww-radius-sm: 6px;
+  --ww-radius-md: 9px;
+  --ww-radius-lg: 12px;
+  --ww-radius-xl: 18px;
+  --ww-content-max: 1500px;
+  --ww-sidebar-width: 252px;
+
+  /* Motion */
+  --ww-motion-fast: 140ms;
+  --ww-motion-standard: 220ms;
+  --ww-ease-standard: cubic-bezier(.2, .8, .2, 1);
+}
