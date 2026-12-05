@@ -1,12 +1,13 @@
 # BALMZ artwork and metadata
 
-- `balmz-logo.svg` is a **draft concept**, not yet approved as final token artwork.
-- `project-metadata.json` is an internal project metadata registry, not a production Metaplex metadata payload and not an on-chain metadata URI.
-- No canonical website, immutable image URI, or immutable metadata URI has been recorded.
+The official BALMZ artwork is the owner-approved gold shield enclosing an orange W. The files in this directory are source assets for controlled publication.
 
-Before publishing token metadata:
-1. obtain owner approval for the artwork and exact token description;
-2. publish approved artwork and standards-compliant metadata to a durable immutable content URI;
-3. independently fetch both URLs and record their content hashes;
-4. ensure the metadata uses only verified production chain addresses;
-5. do not publish unverified market price, pool, audit or listing claims.
+- `balmz-logo.svg`: owner-approved artwork.
+- `project-metadata.json`: public project metadata registry; not a production Metaplex token metadata payload.
+- `solana-token-metadata.json`: prepared Solana token metadata document. Solana Mainnet mint and on-chain metadata installation remain pending.
+
+## Hosting status
+
+The repository currently provides commit-pinned GitHub URLs. Cloudflare R2 publication is **pending** until the dedicated bucket, public custom domain, and bucket-scoped API credentials are configured. Follow `docs/BALMZ-R2-PUBLIC-ASSETS.md`.
+
+R2 publication will not deploy a token, mint supply, set an on-chain metadata URI, enable presale, or authorize public launch.
