@@ -2054,3 +2054,71 @@
  .ww-auth-switch button{font-size:9px}
  .ww-field{height:48px}
 }
+
+/* World Wallet AI — rebuilt authentication experience */
+.ww-auth-shell{--ww-accent:#ff7a18;min-height:100svh;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;padding:26px clamp(18px,5vw,76px) 42px;color:#f7f9fc;background:radial-gradient(ellipse at 12% 12%,rgba(255,122,24,.16),transparent 34%),radial-gradient(ellipse at 86% 82%,rgba(38,91,150,.20),transparent 36%),linear-gradient(135deg,#050914 0%,#091426 48%,#070d19 100%)}
+.ww-auth-shell:before,.ww-auth-shell:after{content:"";position:absolute;z-index:-1;pointer-events:none;border:1px solid rgba(255,255,255,.055);border-radius:50%;width:min(70vw,850px);aspect-ratio:1;right:-25%;top:-48%;box-shadow:0 0 0 42px rgba(255,255,255,.012),0 0 0 84px rgba(255,255,255,.009)}
+.ww-auth-shell:after{width:min(48vw,580px);right:auto;left:-26%;top:auto;bottom:-48%;border-color:rgba(255,122,24,.10)}
+.ww-auth-glow{display:none}
+.ww-auth-top{width:100%;max-width:1240px;margin:0 auto 34px;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:20px}
+.ww-auth-brand{display:flex;align-items:center;gap:12px;color:#fff;letter-spacing:1.6px;font-size:12px}
+.ww-auth-brand .ww-shield-logo{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 0 16px rgba(255,122,24,.22))}
+.ww-auth-brand em{font-style:normal;color:var(--ww-accent)}
+.ww-auth-home{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:10px 16px;color:#c4cfdd;font-size:11px;transition:.2s}
+.ww-auth-home:hover{border-color:rgba(255,122,24,.65);color:#fff;background:rgba(255,122,24,.09)}
+.ww-auth-layout{width:100%;max-width:1120px;flex:1;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,460px);gap:clamp(42px,8vw,118px);align-items:center;padding:22px 0}
+.ww-auth-copy{max-width:570px;padding:20px 0}
+.ww-live-badge{display:inline-flex;align-items:center;gap:9px;padding:9px 13px;border:1px solid rgba(255,122,24,.25);border-radius:999px;background:rgba(255,122,24,.07);color:#ffc18f;font-size:9px;font-weight:700;letter-spacing:1.8px}
+.ww-live-badge i{width:7px;height:7px;border-radius:50%;background:#35d39a;box-shadow:0 0 12px rgba(53,211,154,.8)}
+.ww-auth-copy h1{font-size:clamp(42px,5.7vw,76px);line-height:1.04;letter-spacing:-3px;margin:28px 0 20px;font-weight:750}
+.ww-auth-copy h1 em{font-style:normal;color:var(--ww-accent);text-shadow:0 8px 36px rgba(255,122,24,.18)}
+.ww-auth-copy>p{max-width:510px;color:#9baac0;font-size:14px;line-height:1.9;margin:0}
+.ww-auth-points{display:grid;gap:14px;margin-top:38px;max-width:490px}
+.ww-auth-points>div{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid rgba(255,255,255,.055);border-radius:13px;background:rgba(255,255,255,.025)}
+.ww-auth-points>div>b{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:11px;color:var(--ww-accent);background:rgba(255,122,24,.10);font-size:16px}
+.ww-auth-points strong,.ww-auth-points small{display:block}
+.ww-auth-points strong{font-size:11px;color:#e8edf5}
+.ww-auth-points small{margin-top:5px;color:#8292a9;font-size:9px;line-height:1.5}
+.ww-auth-status{margin-top:28px;color:#8292a9;font-size:10px;letter-spacing:.3px}
+.ww-auth-status i{display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#35d39a;box-shadow:0 0 10px rgba(53,211,154,.55)}
+.ww-auth-card{width:100%;padding:clamp(24px,3vw,38px);border:1px solid rgba(255,255,255,.13);border-radius:22px;background:linear-gradient(155deg,rgba(18,31,51,.96),rgba(8,17,31,.97));box-shadow:0 34px 100px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.06);backdrop-filter:blur(18px)}
+.ww-auth-card-head{display:flex;align-items:flex-start;gap:15px;margin-bottom:25px}
+.ww-auth-card-icon{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border:1px solid rgba(255,122,24,.28);border-radius:14px;background:rgba(255,122,24,.08)}
+.ww-auth-card-icon img{width:34px;height:34px;object-fit:contain}
+.ww-auth-card-head small{color:var(--ww-accent);font-size:8px;font-weight:800;letter-spacing:2px}
+.ww-auth-card-head h2{margin:6px 0 5px;color:#fff;font-size:23px;letter-spacing:-.7px}
+.ww-auth-card-head p{margin:0;color:#8494aa;font-size:10px;line-height:1.6}
+.ww-auth-switch{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0 0 24px;padding:5px;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.20)}
+.ww-auth-switch button{min-height:37px;padding:8px 5px;border-radius:8px;background:transparent;color:#8292a9;font-size:10px;transition:.2s}
+.ww-auth-switch button:hover{color:#fff;background:rgba(255,255,255,.05)}
+.ww-auth-switch button.active{background:linear-gradient(135deg,#ff8a2d,#e96510);color:#160d07;font-weight:800;box-shadow:0 5px 16px rgba(255,122,24,.19)}
+.ww-auth-form{display:grid;gap:15px}
+.ww-auth-form label{display:block;margin:0}
+.ww-auth-form label>span{display:block;margin:0 0 8px;color:#b8c4d4;font-size:10px;font-weight:650}
+.ww-field{height:51px;display:flex;align-items:center;gap:11px;padding:0 14px;border:1px solid rgba(151,174,204,.19);border-radius:11px;background:rgba(2,9,20,.55);transition:border-color .2s,box-shadow .2s,background .2s}
+.ww-field:focus-within{border-color:rgba(255,122,24,.85);background:rgba(2,9,20,.82);box-shadow:0 0 0 3px rgba(255,122,24,.10)}
+.ww-field>i{width:17px;color:#778ba7;font-style:normal;text-align:center}
+.ww-field input{width:100%;min-width:0;border:0!important;outline:0!important;background:transparent!important;color:#f7f9fc!important;font-size:12px!important;box-shadow:none!important}
+.ww-field input::placeholder{color:#586b84}
+.ww-password-toggle{padding:5px;background:transparent;color:#91a2b9;font-size:14px}
+.ww-auth-options{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-2px 0 0;color:#8192a9;font-size:9px}
+.ww-auth-options button,.ww-text-link{padding:4px 0;background:transparent;color:#ff9a4b;font-size:10px;text-align:left}
+.ww-auth-options button:hover,.ww-text-link:hover{color:#ffc18f;text-decoration:underline}
+.ww-auth-submit{width:100%;min-height:51px;display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 18px;border:0;border-radius:11px;background:linear-gradient(110deg,#ff8b2d,#f06b13);color:#1b1008;font-size:12px;font-weight:800;box-shadow:0 12px 28px rgba(255,122,24,.18);transition:transform .2s,filter .2s,box-shadow .2s}
+.ww-auth-submit:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 16px 32px rgba(255,122,24,.24)}
+.ww-auth-submit:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.ww-auth-submit b{font-size:17px}
+.ww-auth-message,.ww-auth-error{padding:12px 13px;border-radius:10px;font-size:10px;line-height:1.6}
+.ww-auth-message{border:1px solid rgba(53,211,154,.22);background:rgba(53,211,154,.07);color:#9be8c9}
+.ww-auth-error{display:flex;gap:10px;border:1px solid rgba(248,113,113,.25);background:rgba(248,113,113,.07);color:#fca5a5}
+.ww-auth-error>b{width:19px;height:19px;flex:0 0 19px;display:grid;place-items:center;border:1px solid currentColor;border-radius:50%}
+.ww-auth-error strong,.ww-auth-error small{display:block}
+.ww-auth-error strong{font-size:10px}
+.ww-auth-error small{margin-top:4px;color:#d59a9a;font-size:9px;overflow-wrap:anywhere}
+.ww-auth-note{margin:2px 0 0;color:#71839c;font-size:9px;line-height:1.7}
+.ww-auth-note>span{color:#35d39a;margin-right:5px}
+.ww-register-prompt{display:none!important}
+.ww-social-google{background:linear-gradient(110deg,#243c5d,#1b2c45);color:#f3f6fb;box-shadow:none;border:1px solid rgba(255,255,255,.12)}
+@media(max-width:900px){.ww-auth-shell{padding:18px 18px 30px}.ww-auth-top{margin-bottom:15px}.ww-auth-layout{max-width:560px;grid-template-columns:1fr;gap:18px;padding:10px 0}.ww-auth-copy{padding:12px 0 0}.ww-auth-copy h1{font-size:clamp(38px,8vw,54px);letter-spacing:-2px;margin:18px 0 12px}.ww-auth-copy>p{font-size:12px;line-height:1.7}.ww-auth-points{display:none}.ww-auth-status{margin-top:15px}.ww-auth-card{max-width:560px;justify-self:center}}
+@media(max-width:520px){.ww-auth-shell{padding:14px 13px 24px}.ww-auth-top{padding-bottom:13px;margin-bottom:10px}.ww-auth-brand{font-size:10px;gap:8px}.ww-auth-brand .ww-shield-logo{width:34px;height:34px}.ww-auth-home{padding:9px 11px;font-size:9px}.ww-auth-layout{gap:14px}.ww-auth-copy h1{font-size:37px;line-height:1.05;letter-spacing:-1.8px;margin:15px 0 10px}.ww-auth-copy>p{font-size:11px}.ww-live-badge{font-size:8px;padding:8px 10px}.ww-auth-status{font-size:9px}.ww-auth-card{padding:21px 17px;border-radius:17px}.ww-auth-card-head{gap:11px;margin-bottom:19px}.ww-auth-card-head h2{font-size:20px}.ww-auth-card-icon{width:42px;height:42px;flex-basis:42px}.ww-auth-switch button{font-size:9px}.ww-field{height:48px}.ww-auth-submit{min-height:48px}}
+@media(prefers-reduced-motion:reduce){.ww-auth-shell *{scroll-behavior:auto!important;transition:none!important}}
