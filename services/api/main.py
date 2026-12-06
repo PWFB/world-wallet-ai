@@ -6194,30 +6194,43 @@ def prepare_balmz_presale_delivery(
 def list_admin_balmz_presale_deliveries(
     state: str = "active", limit: int = 50, user: dict = Depends(current_user)
 ):
-    """Admin-only queue of unsigned delivery previews awaiting review or reconciliation."""
+    """Admin-only read-only BALMZ delivery metadata queue."""
     require_world_wallet_admin(user)
+
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise HTTPException(status_code=400, detail="limit must be between 1 and 100")
-    allowed_states = {"prepared", "approved", "broadcasting", "submitted", "finalized", "failed", "reconciliation_required", "cancelled"}
+
+    allowed_states = {
+        "prepared", "approved", "broadcasting", "submitted",
+        "finalized", "failed", "reconciliation_required", "cancelled",
+    }
+
     if state == "active":
-        state_filter = ("prepared", "approved", "broadcasting", "submitted", "reconciliation_required")
+        state_filter = (
+            "prepared", "approved", "broadcasting", "submitted",
+            "reconciliation_required",
+        )
     elif state == "all":
         state_filter = tuple(sorted(allowed_states))
     elif state in allowed_states:
         state_filter = (state,)
     else:
         raise HTTPException(status_code=400, detail="Unsupported delivery state filter")
+
     placeholders = ",".join(["%s"] * len(state_filter))
+    query = (
+        "SELECT id,allocation_id,owner_id,status,recipient_address,mint_address,"
+        "token_program_id,source_token_account,destination_token_account,"
+        "authority_address,amount_base_units,decimals,estimated_fee_lamports,"
+        "last_valid_block_height,message_sha256,approval_expires_at,tx_signature,"
+        "finalized_slot,failure_code,created_at,updated_at "
+        "FROM balmz_presale_delivery_attempts WHERE status IN ("
+        + placeholders + ") ORDER BY created_at ASC LIMIT %s"
+    )
+
     with db() as conn:
-        rows = conn.execute(
-            "SELECT id,allocation_id,owner_id,status,recipient_address,mint_address,token_program_id,"
-            "source_token_account,destination_token_account,authority_address,amount_base_units,decimals,"
-            "estimated_fee_lamports,last_valid_block_height,unsigned_transaction_base64,message_sha256,"
-            "approval_expires_at,tx_signature,finalized_slot,failure_code,created_at,updated_at "
-            "FROM balmz_presale_delivery_attempts WHERE status IN (" + placeholders + ") "
-            "ORDER BY created_at ASC LIMIT %s",
-            (*state_filter, limit),
-        ).fetchall()
+        rows = conn.execute(query, (*state_filter, limit)).fetchall()
+
     items = []
     for row in rows:
         items.append({
@@ -6235,21 +6248,22 @@ def list_admin_balmz_presale_deliveries(
             "decimals": int(row[11]),
             "estimated_fee_lamports": int(row[12]),
             "last_valid_block_height": int(row[13]),
-            "unsigned_transaction_base64": row[14] if row[3] in {"prepared", "approved"} else None,
-            "message_sha256": row[15],
-            "approval_expires_at": row[16].isoformat() if row[16] else None,
-            "tx_signature": row[17],
-            "finalized_slot": row[18],
-            "failure_code": row[19],
-            "created_at": row[20].isoformat() if row[20] else None,
-            "updated_at": row[21].isoformat() if row[21] else None,
+            "message_sha256": row[14],
+            "approval_expires_at": row[15].isoformat() if row[15] else None,
+            "tx_signature": row[16],
+            "finalized_slot": row[17],
+            "failure_code": row[18],
+            "created_at": row[19].isoformat() if row[19] else None,
+            "updated_at": row[20].isoformat() if row[20] else None,
         })
+
     return {
         "deliveries": items,
         "count": len(items),
         "state_filter": state,
         "limit": limit,
         "read_only": True,
+        "unsigned_transaction_included": False,
         "transaction_authorized": False,
         "presale_release_gate_changed": False,
     }
