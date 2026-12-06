@@ -240,6 +240,59 @@ class BalmzDeliveryTransactionTests(unittest.TestCase):
                 main.list_admin_balmz_presale_deliveries(state="unknown", limit=50, user={"id": "admin"})
             self.assertEqual(invalid_state.exception.status_code, 400)
 
+    def test_admin_delivery_queue_returns_metadata_without_unsigned_payload(self):
+        import main
+
+        row = (
+            "delivery-test-1", "allocation-1", "buyer-1", "prepared",
+            "recipient", "mint", "token-program", "source", "destination",
+            "authority", "1250000000", 9, 5000, 123456, "a" * 64,
+            None, None, None, None, None, None,
+        )
+
+        class FakeResult:
+            def fetchall(self):
+                return [row]
+
+        class FakeConnection:
+            def __init__(self):
+                self.query = None
+                self.params = None
+
+            def execute(self, query, params):
+                self.query = query
+                self.params = params
+                return FakeResult()
+
+        class FakeDatabase:
+            def __init__(self, connection):
+                self.connection = connection
+
+            def __enter__(self):
+                return self.connection
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        connection = FakeConnection()
+        with (
+            patch.object(main, "require_world_wallet_admin", return_value="admin@example.test") as admin,
+            patch.object(main, "db", return_value=FakeDatabase(connection)),
+        ):
+            result = main.list_admin_balmz_presale_deliveries(
+                state="active", limit=50, user={"id": "admin"}
+            )
+
+        admin.assert_called_once()
+        self.assertTrue(connection.query.lstrip().startswith("SELECT"))
+        self.assertNotIn("unsigned_transaction_base64", connection.query)
+        self.assertEqual(connection.params[-1], 50)
+        self.assertEqual(result["count"], 1)
+        self.assertTrue(result["read_only"])
+        self.assertFalse(result["unsigned_transaction_included"])
+        self.assertNotIn("unsigned_transaction_base64", result["deliveries"][0])
+        self.assertEqual(result["deliveries"][0]["delivery_id"], "delivery-test-1")
+
     def test_finalized_observation_requires_exact_transferchecked_metadata(self):
         signature = "5" * 64
         response = {
