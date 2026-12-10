@@ -5,6 +5,7 @@ import { NAVIGATION_ICONS, ROOT_SHORTCUTS, WALLET_NAVIGATION } from "./navigatio
 import { readAccountWalletPage, resolveWalletPageFromHash, walletPageStorageKey } from "./wallet-page-navigation.js";
 const FeaturePage = lazy(() => import("./FeaturePage.jsx"));
 import { authClient, getNeonAccessToken } from "./auth-client.js";
+import { getNeonTokenExpiry, isUsableNeonAccessToken } from "./neon-token.js";
 import { isUsableNeonAccessToken } from "./neon-token.js";
 import { defaultNetworkForEnvironment, networkEnvironment, normalizeNetworkId, readSelectedNetwork } from "./network-selection.js";
 import { indexVerifiedBalances } from "./verified-balances.js";
@@ -857,6 +858,42 @@ function App() {
   const sessionState = authClient.useSession();
   const neonSessionUser = sessionState.data?.user || null;
 
+  // Refresh the JWT before it expires so routine API requests do not keep
+  // sending an expired bearer token during a long-lived dashboard session.
+  useEffect(() => {
+    if (!accessToken) return undefined;
+    const expiry = getNeonTokenExpiry(accessToken);
+    if (!expiry) return undefined;
+
+    let cancelled = false;
+    let timer = null;
+    const refreshBeforeExpiry = async () => {
+      const freshToken = await getNeonAccessToken({ forceRefresh: true });
+      if (cancelled) return;
+      if (freshToken && isUsableNeonAccessToken(freshToken) && freshToken !== accessToken) {
+        try { localStorage.setItem(TOKEN_KEY, freshToken); } catch {}
+        setAccessToken(freshToken);
+        return;
+      }
+      if (!isUsableNeonAccessToken(accessToken)) {
+        try { localStorage.removeItem(TOKEN_KEY); } catch {}
+        setAccessToken("");
+        setShowLogin(true);
+        setLoginError("Your session expired or could not be refreshed. Please sign in again.");
+        return;
+      }
+      // Retry quietly while the current JWT still has time left.
+      timer = window.setTimeout(refreshBeforeExpiry, 10000);
+    };
+    const delay = Math.max(1000, (expiry - Math.floor(Date.now() / 1000) - 45) * 1000);
+    timer = window.setTimeout(refreshBeforeExpiry, delay);
+
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [accessToken]);
+
   useEffect(() => {
     const refreshLocalWalletData = () => {
       try { const v = JSON.parse(localStorage.getItem("world_wallet_encrypted_vault_v1") || "[]"); setLocalWalletEntries(Array.isArray(v) ? v : []); } catch { setLocalWalletEntries([]); }
@@ -1256,7 +1293,17 @@ function App() {
         if (response.status === 401 && !accessToken.startsWith("wwpin_")) {
           const freshToken = await getNeonAccessToken({ forceRefresh: true });
           if (freshToken && freshToken !== accessToken && !cancelled) {
+            try { localStorage.setItem(TOKEN_KEY, freshToken); } catch {}
             setAccessToken(freshToken);
+            return;
+          }
+          if (!isUsableNeonAccessToken(accessToken)) {
+            try { localStorage.removeItem(TOKEN_KEY); } catch {}
+            if (!cancelled) {
+              setAccessToken("");
+              setShowLogin(true);
+              setLoginError("Your session expired or could not be refreshed. Please sign in again.");
+            }
             return;
           }
         }
@@ -2808,7 +2855,7 @@ function App() {
                     </button>;
                   })}
                 </div>
-                <div className="coin-catalog-note">Market prices are refreshed from CoinGecko{marketPricesUpdatedAt ? ` • Updated ${marketPricesUpdatedAt.toLocaleTimeString()}` : ""}. Wallet values require a real connected balance. BALMZ stays unpriced until a verified market quote exists.</div>
+                <div className="coin-catalog-note">Market prices are refreshed from CoinGecko{marketPricesUpdatedAt ? ` • ${marketPricesStale ? "Last successful quote" : "Updated"} ${marketPricesUpdatedAt.toLocaleTimeString()}` : ""}{marketPricesStale ? " • Feed temporarily unavailable; showing cached prices" : ""}. Wallet values require a real connected balance. BALMZ stays unpriced until a verified market quote exists.</div>
               </article>
 
               <article className="panel activity-panel dashboard-action-card" {...dashboardCardAction(() => setActive("Transactions"))}>

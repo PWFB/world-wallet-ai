@@ -458,6 +458,15 @@ class WalletAddressRequest(BaseModel):
     address: str = Field(min_length=4, max_length=128)
     label: str = Field(default="primary", min_length=1, max_length=80)
 
+class WalletAddressChallengeRequest(BaseModel):
+    network: str = Field(min_length=2, max_length=32)
+    address: str = Field(min_length=4, max_length=128)
+    label: str = Field(default="primary", min_length=1, max_length=80)
+
+class WalletAddressVerifyRequest(BaseModel):
+    challenge_id: str = Field(min_length=12, max_length=100)
+    signature: str = Field(min_length=20, max_length=300)
+
 
 class TokenTransferVerifyRequest(BaseModel):
     network: str = Field(min_length=2, max_length=32)
@@ -586,6 +595,14 @@ def close_database_pool():
 
 def sha(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
+
+
+def write_wallet_audit(conn, user: dict, wallet_id: str, action: str, entity_type: str, entity_id: str | None = None, details: dict | None = None):
+    """Persist a minimal append-only audit event for a wallet operation."""
+    conn.execute(
+        "INSERT INTO wallet_audit_events(wallet_id,actor_user_id,action,entity_type,entity_id,details) VALUES(%s,%s,%s,%s,%s,%s::jsonb)",
+        (wallet_id,user["id"],action,entity_type,entity_id,json.dumps(details or {},separators=(",",":"),sort_keys=True)),
+    )
 
 
 def init_db():
@@ -747,7 +764,16 @@ def init_db():
           coingecko_id=NULL, status='catalog_only', metadata_url=EXCLUDED.metadata_url, logo_url=EXCLUDED.logo_url;
         CREATE TABLE IF NOT EXISTS wallet_addresses(
           wallet_id TEXT NOT NULL REFERENCES wallets(id), network TEXT NOT NULL, address TEXT NOT NULL,
-          label TEXT NOT NULL DEFAULT 'primary', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(wallet_id,network)
+          label TEXT NOT NULL DEFAULT 'primary', ownership_verified BOOLEAN NOT NULL DEFAULT FALSE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(wallet_id,network,address)
+        );
+        ALTER TABLE wallet_addresses ADD COLUMN IF NOT EXISTS ownership_verified BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE wallet_addresses DROP CONSTRAINT IF EXISTS wallet_addresses_pkey;
+        ALTER TABLE wallet_addresses ADD CONSTRAINT wallet_addresses_pkey PRIMARY KEY(wallet_id,network,address);
+        CREATE TABLE IF NOT EXISTS wallet_address_challenges(
+          id TEXT PRIMARY KEY, wallet_id TEXT NOT NULL REFERENCES wallets(id), owner_id TEXT NOT NULL REFERENCES users(id),
+          network TEXT NOT NULL, address TEXT NOT NULL, message TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL,
+          used_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         -- Preserve existing rows while supporting multiple addresses and ownership proof.
         ALTER TABLE wallet_addresses DROP CONSTRAINT IF EXISTS wallet_addresses_pkey;
@@ -770,9 +796,29 @@ def init_db():
         CREATE TABLE IF NOT EXISTS transactions(
           id TEXT PRIMARY KEY, wallet_id TEXT NOT NULL REFERENCES wallets(id), type TEXT NOT NULL,
           asset TEXT NOT NULL, description TEXT NOT NULL, amount NUMERIC(36,18) NOT NULL,
-          status TEXT NOT NULL, destination TEXT, network TEXT, tx_hash TEXT, confirmations INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL, destination TEXT, network TEXT, from_address TEXT, tx_hash TEXT, confirmations INTEGER NOT NULL DEFAULT 0,
           block_height INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        ALTER TABLE transactions ADD COLUMN IF NOT EXISTS from_address TEXT;
+        CREATE SEQUENCE IF NOT EXISTS wallet_transaction_reference_seq MINVALUE 1 MAXVALUE 99999999999 NO CYCLE;
+        ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reference TEXT;
+        ALTER TABLE transactions ALTER COLUMN reference SET DEFAULT LPAD(nextval('wallet_transaction_reference_seq')::text,11,'0');
+        UPDATE transactions SET reference=LPAD(nextval('wallet_transaction_reference_seq')::text,11,'0') WHERE reference IS NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS transactions_reference_unique ON transactions(reference);
+        CREATE TABLE IF NOT EXISTS wallet_audit_events(
+          id BIGSERIAL PRIMARY KEY, wallet_id TEXT NOT NULL REFERENCES wallets(id),
+          actor_user_id TEXT NOT NULL REFERENCES users(id), action TEXT NOT NULL,
+          entity_type TEXT NOT NULL, entity_id TEXT, details JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS wallet_audit_events_wallet_time_idx ON wallet_audit_events(wallet_id,created_at DESC);
+        CREATE TABLE IF NOT EXISTS wallet_reconciliation_runs(
+          id TEXT PRIMARY KEY, wallet_id TEXT NOT NULL REFERENCES wallets(id),
+          actor_user_id TEXT NOT NULL REFERENCES users(id), status TEXT NOT NULL,
+          finding_count INTEGER NOT NULL DEFAULT 0, summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS wallet_reconciliation_runs_wallet_time_idx ON wallet_reconciliation_runs(wallet_id,created_at DESC);
         CREATE TABLE IF NOT EXISTS address_book(
           id TEXT PRIMARY KEY, wallet_id TEXT NOT NULL REFERENCES wallets(id),
           label TEXT NOT NULL, address TEXT NOT NULL, network TEXT NOT NULL,
@@ -1031,6 +1077,24 @@ def init_db():
         CREATE INDEX IF NOT EXISTS solana_devnet_deposits_wallet_created_idx
           ON solana_devnet_deposits(wallet_id,created_at DESC);
         """)
+        conn.execute(
+            "INSERT INTO token_registry "
+            "(id,symbol,name,network,contract_address,decimals,coingecko_id,status) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) "
+            "ON CONFLICT(symbol,network) DO UPDATE SET "
+            "name=EXCLUDED.name,contract_address=EXCLUDED.contract_address,"
+            "decimals=EXCLUDED.decimals,coingecko_id=NULL,status='catalog_only'",
+            (
+                "token-balmz-sol-devnet",
+                "BALMZ-SOL-DEVNET",
+                "BALMZ Token (Solana Devnet)",
+                "solana-devnet",
+                BALMZ_SOLANA_DEVNET_MINT,
+                BALMZ_SOLANA_DEVNET_DECIMALS,
+                None,
+                "catalog_only",
+            ),
+        )
         if USDT_ETH_CONTRACT and valid_evm_address(USDT_ETH_CONTRACT):
             conn.execute(
                 "UPDATE token_registry SET contract_address=%s,decimals=COALESCE(decimals,6),status='active' "
@@ -1221,14 +1285,6 @@ def neon_auth_user(token: str):
     if not user.get("wallet_id"):
         # Heal an already-approved profile when wallet provisioning was interrupted.
         user = provision_identity(email, name=name, google_subject=subject)
-    else:
-        with db() as conn:
-            conn.execute(
-                "UPDATE users SET name=%s, google_subject=COALESCE(%s,google_subject) WHERE id=%s",
-                (name, subject, user["id"]),
-            )
-            conn.commit()
-        user = get_user(email)
     return user
 
 
@@ -2112,12 +2168,23 @@ def valid_bitcoin_address(address: str) -> bool:
     return valid_bitcoin_base58(value) or valid_bitcoin_segwit(value)
 
 
+def valid_solana_address(address: str) -> bool:
+    """Validate a Solana public key as a base58-encoded 32-byte value."""
+    value = address.strip()
+    if not 32 <= len(value) <= 44:
+        return False
+    decoded = _base58_decode(value)
+    return decoded is not None and len(decoded) == 32
+
+
 def valid_destination_for_network(address: str, network: str) -> bool:
     value = address.strip()
     if network in {"ethereum", "bnb"}:
         return valid_evm_address(value)
     if network == "bitcoin":
         return valid_bitcoin_address(value)
+    if network in {"solana", "solana-devnet"}:
+        return valid_solana_address(value)
     return False
 
 
@@ -2366,6 +2433,73 @@ def evm_balance(url: str, address: str):
     if not isinstance(raw, str) or not re.fullmatch(r"0x[0-9a-fA-F]+", raw):
         raise ValueError("EVM RPC returned an incomplete or invalid native balance")
     return int(raw, 16) / 10**18
+
+
+def solana_balance(address: str, rpc_url: str = SOLANA_RPC_URL):
+    """Read the confirmed native SOL balance; never signs or submits transactions."""
+    if not valid_solana_address(address):
+        raise ValueError("Invalid Solana public address")
+    response = httpx.post(
+        rpc_url,
+        json={"jsonrpc":"2.0","id":1,"method":"getBalance","params":[address,{"commitment":"confirmed"}]},
+        timeout=12,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if payload.get("error"):
+        raise ValueError("Solana RPC balance lookup failed")
+    result = payload.get("result") or {}
+    return int(result.get("value", 0)) / 1_000_000_000
+
+
+def solana_spl_token_balance(
+    owner_address: str,
+    mint_address: str,
+    decimals: int,
+    rpc_url: str = SOLANA_DEVNET_RPC_URL,
+):
+    """Read confirmed SPL token balances without signing or submitting transactions."""
+    if not valid_solana_address(owner_address):
+        raise ValueError("Invalid Solana owner address")
+    if not valid_solana_address(mint_address):
+        raise ValueError("Invalid SPL token mint address")
+    if not rpc_url:
+        raise ValueError("Solana Devnet RPC URL is not configured")
+    if int(decimals) < 0 or int(decimals) > 36:
+        raise ValueError("Invalid SPL token decimals")
+
+    result = rpc_call(
+        rpc_url,
+        "getTokenAccountsByOwner",
+        [
+            owner_address,
+            {"mint": mint_address},
+            {"encoding": "jsonParsed", "commitment": "confirmed"},
+        ],
+    )
+    if not isinstance(result, dict) or not isinstance(result.get("value"), list):
+        raise ValueError("Solana Devnet returned an invalid token-account response")
+
+    total_raw = 0
+    for entry in result["value"]:
+        try:
+            info = entry["account"]["data"]["parsed"]["info"]
+            token_amount = info["tokenAmount"]
+            account_mint = info["mint"]
+            raw_amount = token_amount["amount"]
+            account_decimals = int(token_amount["decimals"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Malformed SPL token-account response") from exc
+
+        if account_mint != mint_address:
+            raise ValueError("SPL token-account mint does not match the requested mint")
+        if account_decimals != int(decimals):
+            raise ValueError("SPL token decimals do not match the token registry")
+        if not str(raw_amount).isdigit():
+            raise ValueError("Invalid raw SPL token amount")
+        total_raw += int(raw_amount)
+
+    return total_raw / (10 ** int(decimals))
 
 
 def btc_balance(address: str):

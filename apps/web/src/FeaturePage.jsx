@@ -613,6 +613,35 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onSelectAsset, onTr
     }
   };
 
+  const connectPhantom = async () => {
+    setMessage("");
+    const provider = window.phantom?.solana || (window.solana?.isPhantom ? window.solana : null);
+    if (!provider || !provider.isPhantom) {
+      setMessage("Phantom was not detected. Open World Wallet AI in a browser with the Phantom extension, or use the Phantom mobile in-app browser.");
+      return;
+    }
+    if (!walletId) {
+      setMessage("Select a wallet profile before connecting Phantom.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await provider.connect();
+      const publicAddress = String(result?.publicKey || provider.publicKey || "").trim();
+      if (!publicAddress) throw new Error("Phantom connected without returning a public address.");
+      if (!["solana", "solana-devnet"].includes(network)) setNetwork("solana");
+      setAddress(publicAddress);
+      setLabel("Phantom read-only");
+      setShowAddressForm(true);
+      setMessage("Phantom public address loaded for " + (["solana", "solana-devnet"].includes(network) ? network === "solana-devnet" ? "Solana Devnet" : "Solana Mainnet" : "Solana Mainnet") + ". Review the selected wallet profile, then choose Connect address to save it. No transaction was requested.");
+    } catch (error) {
+      if (error?.code === 4001) setMessage("Phantom connection was cancelled.");
+      else setMessage(error?.message || "Unable to connect Phantom.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const addAddress = async () => {
     const operationGeneration = walletLoadGeneration.current;
     const isCurrentOperation = () => operationGeneration === walletLoadGeneration.current;
@@ -1547,7 +1576,12 @@ function WalletManager({ accessToken, apiBaseUrl, setActive, onSelectAsset, onTr
     <article className="panel action-panel" id="connect-public-address" style={showAddressForm ? { outline: "2px solid var(--accent, #f59e0b)" } : undefined}>
       <p className="feature-kicker">CONNECT PUBLIC ADDRESS</p>
       <h2>Attach a blockchain address</h2>
-      {showAddressForm && <div className="feature-success">Enter a public address below. You can also select a locally generated wallet from the list above; its address is shown automatically.</div>}
+      <div className="security-note">Read-only tracking: this connects a public address to the wallet profile you select. It never imports a private key or enables signing.</div>
+      <div className="feature-grid">
+        <button type="button" className="secondary" disabled={busy} onClick={() => { setNetwork("ethereum"); setAddress("0xb6e8a3F11e0fd557fd14A28096fC0F6A62e25a1C"); setLabel("World Wallet AI read-only"); setShowAddressForm(true); setMessage("Existing World Wallet AI public address loaded. Select the correct wallet profile, then choose Connect address to save it to that profile."); }}>Use existing World Wallet AI address</button>
+        <button type="button" className="secondary" disabled={busy || !walletId} onClick={connectPhantom}>{busy ? "Connecting…" : "Connect Phantom (Solana)"}</button>
+      </div>
+      {showAddressForm && <div className="feature-success">Review the public address and selected wallet before connecting. Saving it attaches the address to this wallet profile only.</div>}
       <div className="feature-grid">
         <label>Network<select value={network} onChange={e => setNetwork(e.target.value)}><option value="ethereum">Ethereum Mainnet</option><option value="sepolia">Ethereum Sepolia (testnet)</option><option value="solana_mainnet">Solana Mainnet</option><option value="solana_devnet">Solana Devnet (testnet)</option><option value="bnb">BNB Chain</option><option value="polygon">Polygon PoS Mainnet</option><option value="bitcoin">Bitcoin</option></select></label>
         <label>Public address<input value={address} onChange={e => setAddress(e.target.value)} placeholder={network === "bitcoin" ? "bc1… or 1… / 3…" : network === "solana_devnet" || network === "solana_mainnet" ? "Solana Base58 public address" : "0x…"}/></label>
@@ -3193,13 +3227,9 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
         const existingResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(targetWalletId) + "/addresses", { headers: { Authorization: "Bearer " + accessToken } });
         const existingData = await existingResponse.json();
         if (!existingResponse.ok) throw new Error(existingData.detail || "Unable to inspect the selected wallet.");
-        const existingAddress = (existingData.addresses || []).find(item => item.network === network);
-        if (existingAddress && existingAddress.address.toLowerCase() === value.trim().toLowerCase()) {
-          setMessage("This address is already attached to the selected wallet.");
-          return;
-        }
-        if (existingAddress && !window.confirm("This wallet already has a " + network + " address. Replacing it will change which address is tracked for this network. Continue?")) {
-          setMessage("Address attachment cancelled; existing wallet address was kept.");
+        const existingAddress = (existingData.addresses || []).find(item => item.network === network && item.address.toLowerCase() === value.trim().toLowerCase());
+        if (existingAddress) {
+          setMessage("This exact address is already attached to the selected wallet. Other addresses on the same network remain saved.");
           return;
         }
         const response = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(targetWalletId) + "/addresses", {
@@ -3208,7 +3238,25 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.detail || "Unable to attach address.");
-        setMessage("Public address attached to the selected wallet profile. This does not transfer funds or grant signing access.");
+        if (["ethereum","bnb","sepolia"].includes(network) && wcProvider && wcAccount.toLowerCase() === value.trim().toLowerCase()) {
+          const challengeResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(targetWalletId) + "/addresses/challenge", {
+            method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+            body: JSON.stringify({ network, address: value.trim(), label }),
+          });
+          const challenge = await challengeResponse.json();
+          if (!challengeResponse.ok) throw new Error(challenge.detail || "Could not create ownership challenge.");
+          const messageHex = "0x" + Array.from(new TextEncoder().encode(challenge.message), byte => byte.toString(16).padStart(2, "0")).join("");
+          const signature = await wcProvider.request({ method: "personal_sign", params: [messageHex, value.trim()] });
+          const verifyResponse = await fetch(apiBaseUrl + "/api/v1/wallets/" + encodeURIComponent(targetWalletId) + "/addresses/verify", {
+            method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+            body: JSON.stringify({ challenge_id: challenge.challenge_id, signature }),
+          });
+          const verified = await verifyResponse.json();
+          if (!verifyResponse.ok) throw new Error(verified.detail || "Address signature verification failed.");
+          setMessage("Address attached and ownership signature verified. No transaction was sent.");
+        } else {
+          setMessage("Address attached without replacing any other address. It is not yet ownership-verified. Connect the matching EVM wallet with Wallet Connect and attach again to sign a one-time verification message.");
+        }
       } catch (error) { setMessage(error.message || "Unable to attach address."); }
       finally { setToolBusy(false); }
     };
@@ -3277,6 +3325,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     </section>;
   }
 
+  if (active === "API Integrations") return <CoinMarketCapIntegration accessToken={accessToken} apiBaseUrl={apiBaseUrl} setActive={setActive} />;
   if (active === "Contract Generator" || active === "Verify Contract") return <ContractTools active={active} setActive={setActive} />;
 
   if (active === "Wallets") return <WalletManager accessToken={accessToken} apiBaseUrl={apiBaseUrl} setActive={setActive} onSelectAsset={(symbol) => { setSelectedCoin?.(symbol); setActive("Dashboard"); }} onTransactionsUpdated={onTransactionsUpdated} onWalletUpdated={onWalletUpdated} externalProvider={okxProvider} externalAccount={okxAccount} externalChainId={okxChainId} accountUserId={accountUserId} />;
@@ -3442,6 +3491,8 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
       </div>
     </section>;
   }
+
+  const compatibleReceiveAddresses = addresses.filter(item => networksForAsset(asset).some(n => n.value === String(item.network || "").toLowerCase()));
 
   if (active === "Receive") {
     const receiveOptions = receiveNetworksForAsset(asset);

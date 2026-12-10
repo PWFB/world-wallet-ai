@@ -1,0 +1,92 @@
+name: BALMZ Contract Compile
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "contracts/contracts/**"
+      - "contracts/scripts/**"
+      - "contracts/hardhat.config.js"
+      - "contracts/package.json"
+      - "contracts/package-lock.json"
+      - ".github/workflows/balmz-contract-ci.yml"
+  pull_request:
+    paths:
+      - "contracts/contracts/**"
+      - "contracts/scripts/**"
+      - "contracts/hardhat.config.js"
+      - "contracts/package.json"
+      - "contracts/package-lock.json"
+      - ".github/workflows/balmz-contract-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Confirm dependency versions
+        run: |
+          npx hardhat --version
+          node -p "require('solc/package.json').version"
+          node -p "require('@openzeppelin/contracts/package.json').version"
+
+      - name: Compile BALMZ
+        run: npm run compile
+
+      - name: Verify Solidity compiler version
+        run: |
+          node <<'NODE'
+          const fs = require("fs");
+          const path = require("path");
+
+          const dir = "artifacts/build-info";
+          const files = fs.readdirSync(dir).filter(f => f.endsWith(".json"));
+
+          if (files.length === 0) {
+            throw new Error("No Hardhat build-info files found");
+          }
+
+          for (const file of files) {
+            const info = JSON.parse(
+              fs.readFileSync(path.join(dir, file), "utf8")
+            );
+
+            console.log(file, info.solcLongVersion || info.solcVersion);
+
+            if (info.solcVersion !== "0.8.24") {
+              throw new Error(
+                `Expected Solidity 0.8.24, got ${info.solcVersion}`
+              );
+            }
+          }
+
+          console.log("Verified: all contracts compiled with Solidity 0.8.24");
+          NODE
+
+      - name: Upload compile artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: balmz-mainnet-compile-artifacts
+          path: |
+            contracts/artifacts/
+            contracts/cache/
+          if-no-files-found: error
+          retention-days: 14

@@ -31,6 +31,7 @@ async function requestTokenEndpoint() {
       if (isUsableNeonAccessToken(token)) return token;
     }
   } catch {
+    // The caller can keep the UI stable and ask the user to sign in again.
     // The SDK compatibility paths below may still have a valid session token.
   }
 
