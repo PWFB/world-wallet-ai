@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Official BALMZ shield logo</title>
+  <desc id="desc">A gold shield enclosing an orange stylized W, on a dark circular field. Owner-approved official BALMZ artwork.</desc>
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0a6"/>
+      <stop offset="0.45" stop-color="#d9a441"/>
+      <stop offset="1" stop-color="#8f5b12"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#ffad4d"/>
+      <stop offset="0.55" stop-color="#ff7a18"/>
+      <stop offset="1" stop-color="#df4f00"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+      <feOffset dy="7"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.32"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <circle cx="256" cy="256" r="232" fill="#090909"/>
+  <circle cx="256" cy="256" r="214" fill="#151515" stroke="#ff7a18" stroke-width="8"/>
+  <circle cx="256" cy="256" r="198" fill="none" stroke="#d9a441" stroke-opacity=".3" stroke-width="2"/>
+  <path d="M256 78 390 126v113c0 91-54 153-134 195-80-42-134-104-134-195V126z"
+        fill="#0b0b0b" stroke="url(#gold)" stroke-width="17" stroke-linejoin="round" filter="url(#shadow)"/>
+  <path d="m166 179 43 0 47 139 47-139h43l-70 190h-40z"
+        fill="url(#orange)" stroke="#ffd17a" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M146 373h220" stroke="url(#gold)" stroke-width="7" stroke-linecap="round" opacity=".9"/>
+  <circle cx="256" cy="111" r="6" fill="#ff7a18"/>
+</svg>

@@ -1,0 +1,95 @@
+{
+  "name": "BALMZ Token",
+  "symbol": "BALMZ",
+  "description": "BALMZ is a planned fixed-allocation, multi-chain digital token with separately accounted Ethereum, BNB Chain, and Solana allocations.",
+  "decimals": {
+    "ethereum": 18,
+    "bnbChain": 18,
+    "solanaMainnet": 9
+  },
+  "productionAllocation": {
+    "globalTarget": "31000000000",
+    "ethereumDistribution": "10000000000",
+    "ethereumVestingReserve": "1000000000",
+    "bnbChainDistribution": "10000000000",
+    "solanaMainnetAllocation": "10000000000",
+    "solanaPresaleTrancheIncludedInSolanaAllocation": "1000000000"
+  },
+  "productionContracts": {
+    "ethereumMainnet": {
+      "chainId": 1,
+      "tokenAddress": "0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40",
+      "deploymentTransaction": "0x3870987a8ad5dbdd4c18ada299ff6f91f11684792e3ada34c1c45fd78467d4e0",
+      "reserveVestingAddress": "0xF3B2D104138f5087B1CB3cdc56688cD13994E896",
+      "observedTotalSupply": "11000000000",
+      "status": "deployed_independently_rpc_corroborated",
+      "explorer": "https://routescan.io/address/0x62c857A4cDEB5b243B35Df2A072C3cC18B5d4f40?chainid=1"
+    },
+    "bnbChainMainnet": {
+      "chainId": 56,
+      "tokenAddress": null,
+      "deploymentTransaction": null,
+      "observedTotalSupply": null,
+      "status": "deployment_and_verification_pending"
+    },
+    "solanaMainnet": {
+      "cluster": "mainnet-beta",
+      "mintAddress": null,
+      "mintTransaction": null,
+      "decimals": 9,
+      "observedSupply": null,
+      "status": "mint_and_verification_pending",
+      "tokenMetadataUri": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/73f2bd8bd63542cb3de0fae4f0ab5a7746729a4d/assets/balmz/solana-token-metadata.json"
+    },
+    "solanaDevnet": {
+      "mintAddress": "HBSuf6Dm9r2ebkwLUoaY8ScR2rq5L2CPTJpCbqMbtndF",
+      "status": "test_only_excluded_from_production"
+    }
+  },
+  "reconciliation": {
+    "globalTarget": "31000000000",
+    "verifiedProductionSupply": "11000000000",
+    "pendingProductionSupply": "20000000000",
+    "status": "partial_not_reconciled",
+    "ethereumReserveIncludedInEthereumTotal": true,
+    "solanaPresaleTrancheIncludedInSolanaTotal": true,
+    "sepoliaAndDevnetExcluded": true
+  },
+  "artwork": {
+    "draftPath": "assets/balmz/balmz-logo.svg",
+    "approvalStatus": "owner-approved",
+    "canonicalImageUri": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/41e2cb4d10ac46ed7f82e5bd5bb63c44d3b5be7f/assets/balmz/balmz-logo.svg",
+    "designNote": "Owner-approved official artwork: gold shield with orange W."
+  },
+  "publication": {
+    "canonicalWebsite": null,
+    "immutableMetadataUri": null,
+    "immutableImageUri": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/41e2cb4d10ac46ed7f82e5bd5bb63c44d3b5be7f/assets/balmz/balmz-logo.svg",
+    "status": "public-commit-pinned-image_and_metadata_commit_pinned",
+    "solanaTokenMetadataStatus": "commit_pinned_json_prepared; mainnet_mint_pending"
+  },
+  "market": {
+    "price": null,
+    "marketCap": null,
+    "tradingVolume24h": null,
+    "tradingPairs": [],
+    "liquidityPools": [],
+    "status": "unavailable_no_verified_market_listing_or_pool"
+  },
+  "releaseControls": {
+    "presale": "closed",
+    "publicLaunch": "not_authorized",
+    "buyerDelivery": "not_enabled",
+    "walletVisibility": "mandatory-recipient-wallet-display-test-pending"
+  },
+  "disclosures": [
+    "No guaranteed returns or fixed market price.",
+    "The 31 billion figure is a planned cross-chain allocation target, not verified circulating supply.",
+    "Sepolia and Solana Devnet assets are test-only and excluded from production allocations.",
+    "Only verified production addresses may be used in public token metadata.",
+    "Market price, market capitalization, volume, and liquidity remain unavailable until independently verifiable market data exists.",
+    "Direct receiving-wallet visibility is a mandatory release gate: the asset must display in the recipient wallet asset list with the correct network, token identity, and balance; manual token import does not count as passing the gate.",
+    "The approved logo is hosted at a public commit-pinned GitHub URL; the metadata file is also published at a commit-pinned URL."
+  ],
+  "image": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/41e2cb4d10ac46ed7f82e5bd5bb63c44d3b5be7f/assets/balmz/balmz-logo.svg"
+}

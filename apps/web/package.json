@@ -4,11 +4,20 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "prebuild": "npm install --no-save @walletconnect/ethereum-provider@^2.23.3",
-    "build": "vite build",
+    "dev": "node scripts/prepare-balmz-evm-artifact.js && vite",
+    "build": "node scripts/prepare-balmz-evm-artifact.js --force && node scripts/copy-walletconnect-license.js && vite build",
+    "test:network-selection": "node --test src/network-selection.test.js",
     "preview": "vite preview",
-    "test:auth": "node --test src/neon-token.test.js"
+    "cap:add:android": "cap add android",
+    "cap:sync": "npm run build && cap sync android",
+    "cap:open:android": "cap open android",
+    "test:wallet-safety": "node --test src/wallet-manager-timeouts.test.js src/wallet-safety.test.js src/wallet-addresses.test.js src/verified-balances.test.js src/wallet-address-balance.test.js src/portfolio-refresh-response.test.js src/wallet-transfer-validation.test.js src/wallet-list-response.test.js src/wallet-vault-storage.test.js src/wallet-create-response.test.js src/wallet-address-attach-response.test.js src/wallet-activation-response.test.js",
+    "test:navigation": "node --test src/navigation.test.js src/eip6963-wallets.test.js src/walletconnect-evm.test.js src/token-audit-pagination.test.js",
+    "test:wallet-backups": "node --test src/google-drive-wallet-backup.test.js",
+    "test:wallet-signatures": "node --test src/wallet-signatures.test.js",
+    "test:token-amount": "node --test src/token-amount.test.js",
+    "test:solana-delivery": "node --test src/solana-delivery-wallet.test.js src/solana-mainnet-mint.test.js",
+    "test:balmz-evm-deployment": "node --test src/balmz-evm-wallet-deployment.test.js"
   },
   "dependencies": {
     "react": "^18.2.0",
@@ -16,12 +25,19 @@
     "@neondatabase/auth": "^0.5.0-beta",
     "ethers": "^6.15.0",
     "solc": "^0.8.30",
-    "@walletconnect/ethereum-provider": "^2.23.3"
+    "@capacitor/core": "^8.6.0",
+    "@walletconnect/ethereum-provider": "2.21.1",
+    "@solana/web3.js": "1.98.4"
   },
   "devDependencies": {
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
     "@vitejs/plugin-react": "^4.2.1",
-    "vite": "^7.2.2"
+    "vite": "^7.2.2",
+    "@capacitor/cli": "^8.6.0",
+    "@capacitor/android": "^8.6.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

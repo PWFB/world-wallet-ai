@@ -1,0 +1,29 @@
+{
+  "name": "BALMZ",
+  "symbol": "BALMZ",
+  "description": "BALMZ is a fixed-allocation digital token project with separately accounted Ethereum, BNB Chain, and Solana allocations. Cross-chain allocations are subject to independent verification; no market price or guaranteed return is implied.",
+  "image": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/41e2cb4d10ac46ed7f82e5bd5bb63c44d3b5be7f/assets/balmz/balmz-logo.svg",
+  "attributes": [
+    {
+      "trait_type": "Network",
+      "value": "Solana Mainnet"
+    },
+    {
+      "trait_type": "Decimals",
+      "value": "9"
+    },
+    {
+      "trait_type": "Asset",
+      "value": "Fungible token"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://raw.githubusercontent.com/PWFB/world-wallet-ai/41e2cb4d10ac46ed7f82e5bd5bb63c44d3b5be7f/assets/balmz/balmz-logo.svg",
+        "type": "image/svg+xml"
+      }
+    ]
+  }
+}

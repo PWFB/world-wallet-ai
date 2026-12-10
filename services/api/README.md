@@ -21,11 +21,58 @@ Configure these variables in the backend deployment environment (for example, Re
 
 The backend sends the Demo or Pro key in the appropriate request header. The frontend calls the World Wallet API, so the API key is never bundled into the web app.
 
-## Google sign-in
+## Google, Gmail, email and password authentication
 
-The web app starts Google OAuth through Neon Auth (`authClient.signIn.social({ provider: "google" })`). Enable the Google provider in the Neon Auth configuration used by this deployment and register the exact callback/redirect URI shown by Neon Auth. The frontend's `VITE_NEON_AUTH_URL` must point to that same Neon Auth instance. OAuth client secrets belong only in the provider configuration, never in GitHub or frontend environment variables.
+World Wallet AI uses Neon Auth (Better Auth) for customer account authentication. The production branch has the Google OAuth provider registered, email/password sign-in enabled, and the frontend starts Google OAuth with `authClient.signIn.social({ provider: "google" })`.
 
-The legacy backend `GOOGLE_CLIENT_ID` setting is used only by the separate `/api/v1/auth/google` credential-verification endpoint; it does not replace configuring the Neon Auth Google provider.
+Production auth settings currently use:
+- Email/password sign-in and new sign-ups enabled.
+- Email verification required, with OTP verification.
+- Verification emails enabled at sign-up and for unverified sign-ins.
+- Automatic sign-in after successful email verification.
+- Sessions revoked after a successful password reset.
+- Google OAuth provider registered in Neon Auth; its client secret remains in provider configuration and is never committed to this repository.
+
+The frontend `VITE_NEON_AUTH_URL` must point to the same Neon Auth base URL as the backend's `NEON_AUTH_BASE_URL`. For the currently linked production Neon Auth branch, the base URL is the one returned by Neon Auth configuration for the `World wallet Ai` project. Keep the Render frontend and backend pointed to that same Auth branch. The registered production trusted origin is `https://world-wallet-ai-frontend.onrender.com`. Keep the exact OAuth callback URL registered with Google/Neon Auth; do not add wildcard redirects.
+
+The password lifecycle is handled by Neon Auth:
+- Sign-up requires a verified email and the app's configured registration checks.
+- Email OTP sign-in sends a one-time code through the configured Neon Auth mail provider.
+- Password sign-in posts credentials to the backend Neon Auth relay; plaintext passwords are forwarded only to the Auth provider over TLS and are not stored in World Wallet AI application tables.
+- Forgot-password requests use Neon Auth's one-time reset flow. The API returns a generic response to avoid exposing whether an email has an account.
+- Password reset requires the email-issued token and a new password of at least eight characters. Neon Auth revokes the user's sessions after reset; the app then requires sign-in and the World Wallet AI security PIN gate again.
+
+### Gmail delivery boundary
+
+The current Neon Auth email provider is the shared Neon sender (`auth@mail.myneon.app`, provider sender name **Neon Auth**). The Neon Auth application name has been set to **World Wallet AI**, but the shared provider still reports its sender name as Neon Auth. This provider sends account verification, OTP and password-reset mail. It is not a Gmail sender.
+
+The backend separately uses Gmail SMTP over TLS for Super Admin PIN-recovery approval messages. Configure these values only in the backend service environment:
+- `WORLD_WALLET_ADMIN_EMAIL` — the administrator Gmail mailbox.
+- `WORLD_WALLET_ADMIN_GMAIL_APP_PASSWORD` — a Google App Password for that mailbox (not the user's normal Google password).
+
+That backend SMTP channel remains restricted to Super Admin PIN recovery. It is separate from customer auth email delivery.
+
+### Configure Gmail for customer verification and password-reset mail
+
+Neon Auth supports a custom standard SMTP provider. The repository includes `tools/configure_neon_auth_gmail_smtp.py` for Termux/Android. It prompts for the Neon API key and a Gmail App Password using hidden input, then sends the SMTP configuration directly to the Neon Management API. The script does not write credentials into Git, a .env file, or its output.
+
+Run it from a checked-out repository:
+
+```sh
+python tools/configure_neon_auth_gmail_smtp.py
+```
+
+Use a Google App Password created for the sender Gmail account with 2-Step Verification enabled; never use the account's normal password. The intended SMTP settings are `smtp.gmail.com:465` (SSL), sender username and sender address equal to the Gmail mailbox, sender name **World Wallet AI**. The script targets the production Neon Auth project/branch already connected to World Wallet AI.
+
+After the script reports success, send a test to a mailbox you control:
+
+```sh
+neon neon-auth config email-provider test --project-id hidden-recipe-66704507 --branch br-shy-butterfly-b4858jqu --recipient-email YOUR_TEST_MAILBOX
+```
+
+Do not enable a real customer rollout until that test arrives and you verify sign-up email OTP, unverified sign-in verification, and password-reset delivery. Neon Auth's saved SMTP secret is write-only and is not returned by read-only configuration queries.
+
+Google OAuth secrets belong only in Neon Auth provider configuration. Never store a Google account password in World Wallet AI or ask users for it; the user signs in through Google's OAuth consent flow.
 
 ## Sepolia wallet
 
@@ -35,14 +82,64 @@ Sepolia uses the same EVM public address as Ethereum for a given wallet. The API
 
 Use real chain responses for balances and transaction status. Never fabricate token balances, settlement confirmations, or market prices.
 
-## Phone-number registration and SMS verification
 
-Registration requires a verified phone number in E.164 international format (for example, `+2348012345678`). The API requests a code from **Twilio Verify** at `POST /api/v1/auth/phone/send-otp`; account creation at `POST /api/v1/auth/neon/register` is blocked unless Twilio confirms the submitted `phone_otp`. A successfully verified number is saved to `users.phone_number` with `phone_verified_at`, and a unique index prevents one number from being linked to multiple local accounts. Existing rows are migrated additively when `init_db()` runs.
+## BALMZ APT private Bank & Crypto services
 
-Configure these secrets on the API service before enabling phone registration:
+The APT's **More → Open private services** screen keeps crypto purchases and US bank payouts separate from the self-custody wallet navigation.
 
-- `TWILIO_ACCOUNT_SID` — Twilio Account SID
-- `TWILIO_AUTH_TOKEN` — Twilio Auth Token (secret)
-- `TWILIO_VERIFY_SERVICE_SID` — SID of a configured Twilio Verify Service
+### Coinbase Onramp — crypto purchase
 
-Do not commit these values to GitHub or expose them as frontend/Vite variables. If any setting is absent, the send-code endpoint returns HTTP 503 and does not simulate or claim that an SMS was sent. Confirm the Verify Service is approved for your target countries and set suitable Twilio Verify rate limits/geo permissions before production use. Provider credentials and live delivery have not been verified by this code change alone.
+Endpoints (wallet-PIN authenticated):
+
+- `GET /api/v1/bankconnect/crypto/status` — reports whether Coinbase Onramp is configured and enabled without exposing credentials.
+- `POST /api/v1/bankconnect/crypto/buy-session` — validates the requested asset/network, validates that the destination address belongs to the authenticated user's active wallet and has `ownership_verified=TRUE`, then creates a short-lived, single-use Coinbase Onramp session and returns a Coinbase-hosted checkout URL.
+
+Current asset/network pairs:
+
+- BTC → Bitcoin Mainnet (`bitcoin`)
+- ETH → Ethereum Mainnet (`ethereum`)
+- USDC → Ethereum Mainnet (`ethereum`)
+- SOL → Solana Mainnet (`solana` on Coinbase)
+
+The backend creates a per-request ES256 CDP JWT and calls `POST https://api.developer.coinbase.com/onramp/v1/token`. The JWT, API key name and EC private-key secret are never returned to the client or logged. The returned session token is single-use and is only passed to the Coinbase-hosted checkout URL.
+
+Render environment variables (backend only):
+
+- `COINBASE_CDP_API_KEY_NAME` — CDP API key name/ID.
+- `COINBASE_CDP_API_KEY_SECRET` — CDP EC private-key PEM.
+- `COINBASE_ONRAMP_ENV` — `sandbox` or `production`; defaults to `sandbox`.
+- `COINBASE_ONRAMP_ENABLED` — defaults to `false`; must be explicitly enabled after CDP access and credentials have been verified.
+
+Coinbase controls available payment methods, region checks, user KYC and payment settlement. Users who want to pay with a US bank account must use an eligible payment method offered in their Coinbase checkout/account; BALMZ does not collect bank login credentials or bank-issued OTPs. The backend does not record checkout opening as a purchase confirmation.
+
+### Nium — US bank payout readiness
+
+- `GET /api/v1/bankconnect/transfers/status` — explicitly reports the US payout feature as disabled and provides the provider-onboarding reason.
+- Real payouts are not initiated by this release.
+
+Nium's hosted payout form requires a provider-onboarded customer, approved beneficiary management, a funded Nium wallet and a server-issued PKCE authorization code. US payouts from a Nium non-US entity are processed as International ACH Transactions (IAT). The exact BALMZ entity, customer type, source-of-funds flow, funding instruments and P2P/B2P use case require written Nium approval before implementing or enabling payout initiation.
+
+Do not collect bank passwords, bank OTPs or unverified account details in BALMZ. Do not enable a transfer action based only on API credentials; provider permission, KYC/KYB, verified beneficiaries, funded balance, idempotency, webhooks/status polling and ACH return/reversal handling are required.
+
+### Plaid — legacy read-only BankConnect
+
+The existing FastAPI backend retains wallet-scoped Plaid Link and account-history routes for compatibility with previously linked bank accounts. Plaid is **read-only** in this integration: it does not initiate bank transfers or fund crypto purchases.
+
+Configure these values only on the World Wallet AI backend service in Render:
+
+- `PLAID_CLIENT_ID` — Plaid team Client ID.
+- `PLAID_SECRET` — the secret copied from the same Plaid environment as the Client ID.
+- `PLAID_ENV` — `sandbox` or `production`; defaults to `sandbox`.
+- `WORLD_WALLET_SECRET_ENCRYPTION_KEY` — existing backend encryption key used to encrypt saved Plaid access tokens.
+- `WORLD_WALLET_ADMIN_EMAIL` — existing configured administrator email allowed to run the credential check.
+
+The administrator-only `POST /api/v1/bankconnect/admin/test-credentials` endpoint calls Plaid `/institutions/get` with the configured environment and product filter. It does not create an Item, link a customer's bank, or return credentials. A credential rejection means the Client ID and Secret must be checked against the same environment in the Plaid Dashboard. The response includes the configured environment and Plaid request ID for support.
+
+Existing user-authenticated routes:
+
+- `POST /api/v1/bankconnect/link-token` — creates a short-lived Plaid Link token after the BALMZ email verification gate.
+- `POST /api/v1/bankconnect/exchange` — exchanges a public token and stores the resulting access token encrypted in PostgreSQL.
+- `GET /api/v1/bankconnect/accounts` and `GET /api/v1/bankconnect/transactions` — retrieve read-only account and transaction data for the signed-in user's active wallet.
+- `DELETE /api/v1/bankconnect/connections/{connection_id}` — removes that user's bank connection.
+
+The Android APT no longer ships Plaid Link or calls these legacy routes for its current Private Services flows. The web frontend also does not currently expose a Plaid Link screen. These routes are not part of crypto purchase or US bank payout processing. Never collect bank login credentials or bank-issued OTPs in BALMZ.

@@ -227,7 +227,7 @@ contract ${symbol.replace(/[^A-Za-z0-9_]/g, "") || "MyToken"} {
     setGeneratorMessage("Solidity source download prepared. Compile and test before deploying.");
   }
 
-  function importTermuxManifest() {
+  async function importTermuxManifest() {
     setTermuxImportMessage("");
     try {
       const manifest = JSON.parse(termuxManifestJson);
@@ -238,6 +238,20 @@ contract ${symbol.replace(/[^A-Za-z0-9_]/g, "") || "MyToken"} {
       const expectedChainId = importedNetwork === "sepolia" ? "11155111" : importedNetwork === "ethereum" ? "1" : "56";
       if (manifest.chainId && String(manifest.chainId) !== expectedChainId) throw new Error("Manifest chain ID does not match its selected network.");
       const config = NETWORKS[importedNetwork];
+      const rpcCall = async (method, params) => {
+        const response = await fetch(config.rpc, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
+        });
+        const data = await response.json();
+        if (!response.ok || data.error) throw new Error(data.error?.message || "Could not verify the contract against the selected network RPC.");
+        return data.result;
+      };
+      const chainId = String(await rpcCall("eth_chainId", [])).toLowerCase();
+      if (BigInt(chainId) !== BigInt(expectedChainId)) throw new Error("The configured RPC does not match the manifest network.");
+      const bytecode = await rpcCall("eth_getCode", [importedAddress, "latest"]);
+      if (!bytecode || bytecode === "0x") throw new Error("No contract bytecode exists at this address on " + config.label + ". Nothing was imported.");
       const record = {
         name: String(manifest.name || manifest.symbol || "Imported contract").slice(0, 80),
         symbol: String(manifest.symbol || "").slice(0, 20),
@@ -248,7 +262,7 @@ contract ${symbol.replace(/[^A-Za-z0-9_]/g, "") || "MyToken"} {
         deployer: /^0x[a-fA-F0-9]{40}$/.test(String(manifest.deployer || "")) ? manifest.deployer : "",
         explorerUrl: config.explorer + "/address/" + importedAddress,
         deployedAt: manifest.deployedAt || new Date().toISOString(),
-        status: manifest.status === "confirmed" ? "confirmed" : "imported"
+        status: "bytecode_confirmed"
       };
       const next = [record, ...readDeployedContracts().filter(item => !(String(item.address || "").toLowerCase() === importedAddress.toLowerCase() && item.network === importedNetwork))];
       localStorage.setItem(DEPLOYED_CONTRACTS_KEY, JSON.stringify(next));
@@ -258,7 +272,7 @@ contract ${symbol.replace(/[^A-Za-z0-9_]/g, "") || "MyToken"} {
       setLoadAddress(importedAddress);
       setNetwork(importedNetwork);
       setRpcUrl(config.rpc);
-      setTermuxImportMessage("Contract reference imported. Confirm its transaction on the explorer before using it.");
+      setTermuxImportMessage("Contract reference imported after chain-ID and deployed-bytecode checks. Source code and transaction history are not independently verified.");
       try { window.dispatchEvent(new Event("world-wallet-contracts-updated")); } catch {}
     } catch (error) {
       setTermuxImportMessage(error?.message || "Could not import this deployment JSON.");
@@ -292,7 +306,26 @@ contract ${symbol.replace(/[^A-Za-z0-9_]/g, "") || "MyToken"} {
       if (!bytecode || bytecode === "0x" || bytecode === "0x0") {
         setCheckResult({ kind: "bad", title: "No contract bytecode found", detail: "This address has no deployed contract code on " + selectedNetwork.label + ". Confirm the network and address." });
       } else {
-        setCheckResult({ kind: "good", title: "Contract bytecode found", detail: "Deployed bytecode was returned by the selected chain RPC. This does not prove the source code is verified, safe, or audited." });
+        const record = {
+          name: "Verified contract reference",
+          symbol: "",
+          address: cleanAddress,
+          network,
+          chainId: network === "sepolia" ? "11155111" : network === "ethereum" ? "1" : "56",
+          txHash: "",
+          deployer: "",
+          explorerUrl: selectedNetwork.explorer + "/address/" + cleanAddress,
+          deployedAt: new Date().toISOString(),
+          status: "bytecode_confirmed"
+        };
+        const next = [record, ...readDeployedContracts().filter(item =>
+          !(String(item.address || "").toLowerCase() === cleanAddress.toLowerCase() && item.network === network)
+        )];
+        localStorage.setItem(DEPLOYED_CONTRACTS_KEY, JSON.stringify(next));
+        setDeployedContracts(next);
+        setDeployedAddress(cleanAddress);
+        try { window.dispatchEvent(new Event("world-wallet-contracts-updated")); } catch {}
+        setCheckResult({ kind: "good", title: "Contract found and saved", detail: "Deployed bytecode was returned by the selected chain RPC. The address is now saved in this browser and should appear in Saved contract addresses. This does not prove source code is verified, safe, or audited." });
       }
     } catch (error) {
       setCheckResult({ kind: "bad", title: "Contract check failed", detail: error.message || "Unable to query the selected RPC endpoint." });
@@ -352,7 +385,7 @@ contract ${symbol.replace(/[^A-Za-z0-9_]/g, "") || "MyToken"} {
       <h2>Create Contract · Deployment Options</h2>
       <p>Compile in the browser, then deploy from your connected wallet. A contract is recorded only after the selected blockchain confirms the transaction.</p>
       <label>Target network<select value={network} onChange={e => changeNetwork(e.target.value)}><option value="sepolia">Ethereum Sepolia — testnet (recommended first)</option><option value="ethereum">Ethereum Mainnet — real funds / gas fees</option><option value="bnb">BNB Smart Chain — real BNB / gas fees</option></select></label>
-      <div className="ct-status">Selected: <strong>{selectedNetwork.label}</strong> · Chain ID <code>{network === "sepolia" ? "11155111" : "1"}</code></div>
+      <div className="ct-status">Selected: <strong>{selectedNetwork.label}</strong> · Chain ID <code>{network === "sepolia" ? "11155111" : network === "bnb" ? "56" : "1"}</code></div>
       <div className="ct-actions"><button className="ct-btn" onClick={copySource}>Copy contract source</button><button className="ct-btn" onClick={downloadSource}>Download .sol</button></div>
       <p className="ct-note">The same generated source can be deployed independently on both networks. Each deployment creates a separate contract address and separate token balances.</p>
       <div className="ct-actions"><button className="ct-btn primary" disabled={deployBusy} onClick={() => deployContract("sepolia")}>{deployBusy ? "Deploying…" : "Deploy with external wallet to Sepolia"}</button><button className="ct-btn primary" disabled={deployBusy} onClick={() => deployContract("ethereum")}>{deployBusy ? "Deploying…" : "Deploy to Ethereum Mainnet"}</button></div>

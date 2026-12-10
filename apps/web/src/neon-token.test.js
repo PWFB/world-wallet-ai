@@ -11,6 +11,9 @@ test("extracts supported Neon token response formats", () => {
   assert.equal(extractNeonToken("direct-token"), "direct-token");
   assert.equal(extractNeonToken({ token: "top-level-token" }), "top-level-token");
   assert.equal(extractNeonToken({ data: { token: "nested-token" } }), "nested-token");
+  assert.equal(extractNeonToken({ data: { data: { token: "deep-token" } } }), "deep-token");
+  assert.equal(extractNeonToken({ session: { token: "session-token" } }), "session-token");
+  assert.equal(extractNeonToken({ data: { session: { token: "data-session-token" } } }), "data-session-token");
 });
 
 test("rejects absent or non-string token response values", () => {
