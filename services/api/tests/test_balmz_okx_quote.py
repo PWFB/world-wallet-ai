@@ -5,14 +5,24 @@ import unittest
 from datetime import datetime, timezone
 from urllib.parse import urlparse, parse_qs
 
-from services.api.balmz_okx_quote import (
-    BALMZ_ETHEREUM_CONTRACT,
-    OKX_NATIVE_ETH_ADDRESS,
-    WETH_ETHEREUM_CONTRACT,
-    BalmzOkxQuoteError,
-    get_balmz_okx_dex_quote,
-    _signed_headers,
-)
+try:
+    from services.api.balmz_okx_quote import (
+        BALMZ_ETHEREUM_CONTRACT,
+        OKX_NATIVE_ETH_ADDRESS,
+        WETH_ETHEREUM_CONTRACT,
+        BalmzOkxQuoteError,
+        get_balmz_okx_dex_quote,
+        _signed_headers,
+    )
+except ModuleNotFoundError:
+    from balmz_okx_quote import (
+        BALMZ_ETHEREUM_CONTRACT,
+        OKX_NATIVE_ETH_ADDRESS,
+        WETH_ETHEREUM_CONTRACT,
+        BalmzOkxQuoteError,
+        get_balmz_okx_dex_quote,
+        _signed_headers,
+    )
 
 class FakeResponse:
     def __init__(self, payload):
