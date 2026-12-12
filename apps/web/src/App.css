@@ -2122,3 +2122,13 @@
 @media(max-width:900px){.ww-auth-shell{padding:18px 18px 30px}.ww-auth-top{margin-bottom:15px}.ww-auth-layout{max-width:560px;grid-template-columns:1fr;gap:18px;padding:10px 0}.ww-auth-copy{padding:12px 0 0}.ww-auth-copy h1{font-size:clamp(38px,8vw,54px);letter-spacing:-2px;margin:18px 0 12px}.ww-auth-copy>p{font-size:12px;line-height:1.7}.ww-auth-points{display:none}.ww-auth-status{margin-top:15px}.ww-auth-card{max-width:560px;justify-self:center}}
 @media(max-width:520px){.ww-auth-shell{padding:14px 13px 24px}.ww-auth-top{padding-bottom:13px;margin-bottom:10px}.ww-auth-brand{font-size:10px;gap:8px}.ww-auth-brand .ww-shield-logo{width:34px;height:34px}.ww-auth-home{padding:9px 11px;font-size:9px}.ww-auth-layout{gap:14px}.ww-auth-copy h1{font-size:37px;line-height:1.05;letter-spacing:-1.8px;margin:15px 0 10px}.ww-auth-copy>p{font-size:11px}.ww-live-badge{font-size:8px;padding:8px 10px}.ww-auth-status{font-size:9px}.ww-auth-card{padding:21px 17px;border-radius:17px}.ww-auth-card-head{gap:11px;margin-bottom:19px}.ww-auth-card-head h2{font-size:20px}.ww-auth-card-icon{width:42px;height:42px;flex-basis:42px}.ww-auth-switch button{font-size:9px}.ww-field{height:48px}.ww-auth-submit{min-height:48px}}
 @media(prefers-reduced-motion:reduce){.ww-auth-shell *{scroll-behavior:auto!important;transition:none!important}}
+
+.balmz-quote-details{display:grid;gap:10px;margin:12px 0;padding:13px;border:1px solid #24513e;border-radius:9px;background:rgba(34,197,94,.045)}
+.balmz-quote-details>div{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;font-size:10px}
+.balmz-quote-details>div:first-child{display:block;border-bottom:1px solid rgba(35,86,66,.55);padding-bottom:9px}
+.balmz-quote-details b{color:#dce7f7;text-align:right;overflow-wrap:anywhere}
+.balmz-quote-details small,.balmz-quote-details span{display:block;color:#6e849f;font-size:9px;line-height:1.5}
+.balmz-quote-details small{margin-top:4px}
+.balmz-quote-details a{font-size:9px;color:#ff9c54;text-decoration:none}
+.balmz-quote-details a:hover{text-decoration:underline}
+@media(max-width:600px){.balmz-quote-details{padding:11px}.balmz-quote-details>div{font-size:9px}}
