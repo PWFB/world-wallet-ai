@@ -32,12 +32,15 @@ class FakeResponse:
     def json(self):
         return self._payload
 
-def okx_quote_payload(*, from_address=None, to_address=None, price_impact="0.02", honeypot=False):
+def okx_quote_payload(*, from_address=None, to_address=None, from_amount="1000000000000000000", price_impact="0.02", honeypot=False):
     from_address = from_address or BALMZ_ETHEREUM_CONTRACT
     to_address = to_address or WETH_ETHEREUM_CONTRACT
     return {
         "code": "0",
         "data": [{
+            "chainIndex": "1",
+            "swapMode": "exactIn",
+            "fromTokenAmount": from_amount,
             "fromToken": {
                 "tokenContractAddress": from_address,
                 "isHoneyPot": honeypot,
@@ -109,7 +112,7 @@ class BalmzOkxQuoteTests(unittest.TestCase):
             captured["url"] = url
             captured["headers"] = headers
             captured["timeout"] = timeout
-            return FakeResponse(okx_quote_payload())
+            return FakeResponse(okx_quote_payload(from_amount="1250000000000000000"))
         result = get_balmz_okx_dex_quote(
             amount="1.25", from_symbol="BALMZ", to_symbol="ETH",
             api_key="key", secret="secret", passphrase="pass",
