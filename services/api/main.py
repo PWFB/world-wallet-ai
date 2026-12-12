@@ -132,7 +132,9 @@ POLYGON_RPC_URL = os.getenv("WORLD_WALLET_POLYGON_RPC_URL", "https://polygon-rpc
 # Sepolia RPC is separate from CoinGecko market pricing. Override with a dedicated provider in production.
 SEPOLIA_RPC_URL = (os.getenv("WORLD_WALLET_SEPOLIA_RPC_URL") or os.getenv("SEPOLIA_RPC_URL") or "https://rpc.sepolia.dev").strip()
 SOLANA_DEVNET_RPC_URL = (os.getenv("WORLD_WALLET_SOLANA_DEVNET_RPC_URL") or "https://api.devnet.solana.com").strip()
-SOLANA_MAINNET_RPC_URL = (os.getenv("WORLD_WALLET_SOLANA_MAINNET_RPC_URL") or "https://api.mainnet-beta.solana.com").strip()
+SOLANA_MAINNET_RPC_URL = (os.getenv("WORLD_WALLET_SOLANA_MAINNET_RPC_URL") or os.getenv("SOLANA_RPC_URL") or "https://api.mainnet-beta.solana.com").strip()
+# Backward-compatible name for the native SOL balance reader; this is Mainnet, not Devnet.
+SOLANA_RPC_URL = SOLANA_MAINNET_RPC_URL
 SOLANA_MAINNET_SECONDARY_RPC_URL = os.getenv("WORLD_WALLET_SOLANA_MAINNET_SECONDARY_RPC_URL", "").strip()
 SOLANA_DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG"
 SOLANA_MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"
