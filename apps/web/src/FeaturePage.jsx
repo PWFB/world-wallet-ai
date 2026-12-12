@@ -12,6 +12,7 @@ import { formatTokenAmountExact } from "./token-amount.js";
 import { validateWalletAddressBalanceResponse } from "./wallet-address-balance.js";
 import { validatePortfolioRefreshResponse } from "./portfolio-refresh-response.js";
 import { signPreparedSolanaDelivery } from "./solana-delivery-wallet.js";
+import { getBalmzEthereumQuote, isSupportedBalmzConvertPair, BALMZ_WETH_UNISWAP_V3_POOL } from "./balmz-convert.js";
 
 const BalmzMainnetMintAdminPanel = lazy(() => import("./BalmzMainnetMintAdminPanel.jsx"));
 const BalmzBnbMainnetDeployPanel = lazy(() => import("./BalmzBnbMainnetDeployPanel.jsx"));
@@ -1730,10 +1731,14 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
   const [withdrawalAddresses, setWithdrawalAddresses] = useState([]);
   const [selectedSourceAddress, setSelectedSourceAddress] = useState("");
   const [receiveNetwork, setReceiveNetwork] = useState("all");
-  const [swapFrom, setSwapFrom] = useState("ETH");
-  const [swapTo, setSwapTo] = useState("USDT");
+  const [swapFrom, setSwapFrom] = useState("BALMZ");
+  const [swapTo, setSwapTo] = useState("ETH");
   const [swapAmount, setSwapAmount] = useState("");
   const [swapNotice, setSwapNotice] = useState("");
+  const [swapQuote, setSwapQuote] = useState(null);
+  const [swapQuoteBusy, setSwapQuoteBusy] = useState(false);
+  const [swapQuoteError, setSwapQuoteError] = useState("");
+  const swapQuoteGenerationRef = useRef(0);
   const [addressMessage, setAddressMessage] = useState("");
   const [okxProvider, setOkxProvider] = useState(null);
   const [okxAccount, setOkxAccount] = useState("");
@@ -3539,48 +3544,91 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
   }
 
   if (active === "Swap") {
-    const swapAssets = assets.filter(item => ["BALMZ", "ETH", "USDT", "BNB", "USDC", "BTC"].includes(item.symbol));
+    // BALMZ quote support is intentionally limited to the verified Ethereum
+    // Mainnet BALMZ/WETH pool. Other assets must not inherit indicative prices
+    // and be presented as executable routes.
+    const swapAssets = [
+      { symbol: "BALMZ", name: "BALMZ · Ethereum Mainnet" },
+      { symbol: "ETH", name: "ETH · WETH pool route" },
+    ];
     const fromItem = assets.find(item => item.symbol === swapFrom);
-    const toItem = assets.find(item => item.symbol === swapTo);
-    const priceFor = item => {
-      if (!item) return 0;
-      const direct = Number(item.price_usd ?? item.current_price_usd ?? item.usd_price ?? 0);
-      if (direct > 0) return direct;
-      const balance = Number(item.balance ?? 0);
-      const value = Number(item.value_usd ?? 0);
-      return balance > 0 && value > 0 ? value / balance : 0;
-    };
-    const fromPrice = priceFor(fromItem);
-    const toPrice = priceFor(toItem);
+    const rawAvailable = fromItem?.available_balance ?? fromItem?.available ?? fromItem?.balance;
+    const parsedAvailable = rawAvailable === null || rawAvailable === undefined || rawAvailable === ""
+      ? null
+      : Number(rawAvailable);
+    const swapAvailable = parsedAvailable !== null && Number.isFinite(parsedAvailable)
+      ? Math.max(0, parsedAvailable)
+      : null;
     const parsedSwapAmount = Number(swapAmount);
     const swapAmountValid = swapAmount !== "" && Number.isFinite(parsedSwapAmount) && parsedSwapAmount > 0;
-    const swapAvailable = Math.max(0, Number(fromItem?.available_balance ?? fromItem?.available ?? fromItem?.balance ?? 0));
-    const estimatedReceive = swapAmountValid && fromPrice > 0 && toPrice > 0 ? parsedSwapAmount * fromPrice / toPrice : null;
+    const supportedPair = isSupportedBalmzConvertPair(swapFrom, swapTo);
+    const quoteIsCurrent = Boolean(
+      swapQuote &&
+      swapQuote.fromSymbol === swapFrom &&
+      swapQuote.toSymbol === swapTo &&
+      swapQuote.amountIn === swapAmount
+    );
+    const resetSwapQuote = () => {
+      swapQuoteGenerationRef.current += 1;
+      setSwapQuote(null);
+      setSwapQuoteError("");
+      setSwapQuoteBusy(false);
+      setSwapNotice("");
+    };
+    const requestSwapQuote = async () => {
+      if (!swapAmountValid || !supportedPair || swapQuoteBusy) return;
+      const requestGeneration = ++swapQuoteGenerationRef.current;
+      setSwapQuoteBusy(true);
+      setSwapQuote(null);
+      setSwapQuoteError("");
+      setSwapNotice("");
+      try {
+        const quote = await getBalmzEthereumQuote({
+          amount: swapAmount,
+          fromSymbol: swapFrom,
+          toSymbol: swapTo,
+        });
+        if (requestGeneration !== swapQuoteGenerationRef.current) return;
+        setSwapQuote(quote);
+      } catch (error) {
+        if (requestGeneration !== swapQuoteGenerationRef.current) return;
+        setSwapQuoteError(error?.message || "A fresh Ethereum Mainnet quote is unavailable.");
+      } finally {
+        if (requestGeneration === swapQuoteGenerationRef.current) setSwapQuoteBusy(false);
+      }
+    };
     return <section className="content feature-content wallet-action-page">
-      <div className="page-heading"><div><p className="eyebrow">WALLET / CONVERT</p><h1>Swap assets</h1><p className="muted">Select the assets to convert and review an indicative value before using a supported swap provider.</p></div><button className="secondary" onClick={() => setActive("Dashboard")}>← Dashboard</button></div>
+      <div className="page-heading"><div><p className="eyebrow">WALLET / CONVERT</p><h1>Convert BALMZ</h1><p className="muted">Read a fresh quote from the Ethereum Mainnet BALMZ/WETH liquidity pool. No transaction is sent.</p></div><button className="secondary" onClick={() => setActive("Dashboard")}>← Dashboard</button></div>
       <div className="wallet-swap-layout">
         <article className="panel wallet-form-card wallet-swap-card">
-          <div className="wallet-card-heading"><span className="wallet-action-icon swap-icon">⇄</span><div><h2>Convert tokens</h2><p>Prices are indicative only; this screen does not execute a swap.</p></div></div>
+          <div className="wallet-card-heading"><span className="wallet-action-icon swap-icon">⇄</span><div><h2>On-chain conversion quote</h2><p>Uniswap v3 · Ethereum Mainnet · 0.05% pool fee</p></div></div>
           <div className="wallet-swap-token-box">
-            <div className="wallet-field-topline"><label htmlFor="swap-amount">You pay</label><span>Available: {number(swapAvailable)} {swapFrom}</span></div>
-            <div className="wallet-swap-input-row"><input id="swap-amount" type="number" min="0" step="any" value={swapAmount} onChange={e => { setSwapAmount(e.target.value); setSwapNotice(""); }} placeholder="0.00"/><select value={swapFrom} onChange={e => { const next = e.target.value; setSwapFrom(next); if (next === swapTo) setSwapTo(swapAssets.find(item => item.symbol !== next)?.symbol || next); setSwapNotice(""); }} aria-label="Asset to swap from">{swapAssets.map(item => <option key={item.symbol} value={item.symbol}>{item.symbol}</option>)}</select></div>
-            <button type="button" className="amount-max" onClick={() => setSwapAmount(String(swapAvailable))} disabled={swapAvailable <= 0}>Use available balance</button>
+            <div className="wallet-field-topline"><label htmlFor="swap-amount">You pay</label><span>{swapAvailable === null ? "Wallet balance unavailable" : "Available: " + number(swapAvailable) + " " + swapFrom}</span></div>
+            <div className="wallet-swap-input-row"><input id="swap-amount" type="number" min="0" step="any" value={swapAmount} onChange={event => { resetSwapQuote(); setSwapAmount(event.target.value); }} placeholder="0.00"/><select value={swapFrom} onChange={event => { const next = event.target.value; resetSwapQuote(); setSwapFrom(next); setSwapTo(next === "BALMZ" ? "ETH" : "BALMZ"); }} aria-label="Asset to convert from">{swapAssets.map(item => <option key={item.symbol} value={item.symbol}>{item.symbol}</option>)}</select></div>
+            <button type="button" className="amount-max" onClick={() => { resetSwapQuote(); setSwapAmount(String(swapAvailable)); }} disabled={swapAvailable === null || swapAvailable <= 0}>Use available balance</button>
           </div>
-          <button type="button" className="wallet-swap-direction" aria-label="Switch swap assets" onClick={() => { setSwapFrom(swapTo); setSwapTo(swapFrom); setSwapNotice(""); }}>⇅</button>
+          <button type="button" className="wallet-swap-direction" aria-label="Switch conversion direction" onClick={() => { resetSwapQuote(); setSwapFrom(swapTo); setSwapTo(swapFrom); }}>⇅</button>
           <div className="wallet-swap-token-box">
-            <div className="wallet-field-topline"><label>Estimated receive</label><span>Indicative only</span></div>
-            <div className="wallet-swap-input-row"><div className="wallet-swap-output">{estimatedReceive == null ? "—" : number(estimatedReceive)}</div><select value={swapTo} onChange={e => { setSwapTo(e.target.value); setSwapNotice(""); }} aria-label="Asset to swap to">{swapAssets.filter(item => item.symbol !== swapFrom).map(item => <option key={item.symbol} value={item.symbol}>{item.symbol}</option>)}</select></div>
-            {estimatedReceive != null && <small className="wallet-swap-rate">Reference rate: 1 {swapFrom} ≈ {number(fromPrice / toPrice)} {swapTo}, before fees or slippage.</small>}
+            <div className="wallet-field-topline"><label>Quoted receive</label><span>{quoteIsCurrent ? "On-chain quote" : "Awaiting live quote"}</span></div>
+            <div className="wallet-swap-input-row"><div className="wallet-swap-output">{quoteIsCurrent ? swapQuote.amountOut : "—"}</div><select value={swapTo} onChange={event => { resetSwapQuote(); setSwapTo(event.target.value); setSwapFrom(event.target.value === "BALMZ" ? "ETH" : "BALMZ"); }} aria-label="Asset to convert to">{swapAssets.filter(item => item.symbol !== swapFrom).map(item => <option key={item.symbol} value={item.symbol}>{item.symbol === "ETH" ? "ETH (WETH)" : item.symbol}</option>)}</select></div>
+            <small className="wallet-swap-rate">ETH is quoted as WETH because the selected Uniswap v3 pool is BALMZ/WETH. This screen does not unwrap WETH or execute a swap.</small>
           </div>
-          {swapNotice && <div role="status" className="feature-error">{swapNotice}</div>}
-          <div className="wallet-network-check is-warning"><span>!</span><div><b>Live swap execution is not connected yet</b><small>No verified swap-quote or execution endpoint is available in the current app workflow. The estimate uses available market/holding values only and is not an executable offer.</small></div></div>
-          <button type="button" className="primary feature-submit wallet-submit" disabled>Swap provider integration required</button>
-          <p className="wallet-form-footnote">No funds are moved by this preview. Do not treat an indicative estimate as a guaranteed exchange rate.</p>
+          {swapQuoteError && <div role="alert" className="feature-error">{swapQuoteError}</div>}
+          {swapQuoteBusy && <div className="wallet-network-check"><span>…</span><div><b>Checking Ethereum Mainnet</b><small>Verifying the pool contracts, current liquidity and a read-only Uniswap QuoterV2 simulation.</small></div></div>}
+          {quoteIsCurrent && <div className="balmz-quote-details" role="status">
+            <div><b>Read-only quote returned</b><small>Block {Number(swapQuote.blockNumber).toLocaleString()} · {new Date(swapQuote.quotedAt).toLocaleTimeString()}</small></div>
+            <div><span>Pool fee</span><b>0.05%</b></div>
+            <div><span>Quoter gas estimate</span><b>{Number(swapQuote.gasEstimate).toLocaleString()} gas</b></div>
+            <a href={"https://etherscan.io/address/" + BALMZ_WETH_UNISWAP_V3_POOL} target="_blank" rel="noopener noreferrer">View BALMZ/WETH pool ↗</a>
+          </div>}
+          <button type="button" className="primary feature-submit wallet-submit" onClick={requestSwapQuote} disabled={!swapAmountValid || !supportedPair || swapQuoteBusy}>{swapQuoteBusy ? "Checking quote…" : "Check live on-chain quote"}</button>
+          <button type="button" className="secondary wallet-submit" disabled aria-disabled="true">Swap execution is not enabled</button>
+          <p className="wallet-form-footnote">This is a read-only quote, not a guaranteed fill. It does not verify your wallet balance or allowance. World Wallet AI does not request token approval, sign a transaction, submit a swap, or broadcast funds from this screen. A separate implementation and your explicit approval would be required to execute any conversion.</p>
         </article>
         <aside className="wallet-review-column">
-          <article className="panel wallet-review-card"><span className="feature-kicker">SWAP SUMMARY</span><div className="wallet-summary-row"><span>From</span><b>{swapFrom}</b></div><div className="wallet-summary-row"><span>To</span><b>{swapTo}</b></div><div className="wallet-summary-row"><span>Pay amount</span><b>{swapAmountValid ? number(parsedSwapAmount) + " " + swapFrom : "—"}</b></div><div className="wallet-summary-row"><span>Estimated output</span><b>{estimatedReceive == null ? "Price unavailable" : number(estimatedReceive) + " " + swapTo}</b></div><div className="wallet-summary-divider"/><div className="wallet-summary-row"><span>Available USD balance</span><b>{wallet.valuation_complete === false || wallet.available_balance_usd == null ? "Valuation unavailable" : money(wallet.available_balance_usd)}</b></div></article>
-          <article className="panel wallet-safety-card"><span className="wallet-safety-shield">✓</span><div><b>Preview only</b><p>The app does not request approval or submit a blockchain transaction from this screen.</p></div></article>
-          <article className="panel wallet-safety-card"><span className="wallet-safety-shield">!</span><div><b>Fees and slippage</b><p>A real swap needs a provider quote, network fee, slippage protection and an explicit wallet confirmation.</p></div></article>
+          <article className="panel wallet-review-card"><span className="feature-kicker">CONVERSION SUMMARY</span><div className="wallet-summary-row"><span>Network</span><b>Ethereum Mainnet · chain ID 1</b></div><div className="wallet-summary-row"><span>From</span><b>{swapFrom}</b></div><div className="wallet-summary-row"><span>To</span><b>{swapTo === "ETH" ? "WETH (ETH equivalent)" : swapTo}</b></div><div className="wallet-summary-row"><span>Pay amount</span><b>{swapAmountValid ? swapAmount + " " + swapFrom : "—"}</b></div><div className="wallet-summary-row"><span>Quoted output</span><b>{quoteIsCurrent ? swapQuote.amountOut + " " + swapTo : "No quote yet"}</b></div><div className="wallet-summary-row"><span>Pool active liquidity</span><b>{quoteIsCurrent ? "Non-zero at quote time" : "Not checked"}</b></div><div className="wallet-summary-row"><span>Quote block</span><b>{quoteIsCurrent ? Number(swapQuote.blockNumber).toLocaleString() : "—"}</b></div></article>
+          <article className="panel wallet-safety-card"><span className="wallet-safety-shield">✓</span><div><b>Read-only by design</b><p>Only public contract reads and an eth_call quote simulation are used. No wallet connection or signature is requested.</p></div></article>
+          <article className="panel wallet-safety-card"><span className="wallet-safety-shield">!</span><div><b>Only one verified route is configured</b><p>Direct BALMZ ↔ WETH on Ethereum Mainnet. BALMZ conversions to USDT, USDC, BTC or BNB are not advertised until a real route is independently checked.</p></div></article>
         </aside>
       </div>
     </section>;
