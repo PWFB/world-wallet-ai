@@ -5094,8 +5094,7 @@ def wallet_nfts(network: str = "ethereum", user: dict = Depends(current_user)):
     }
 
 
-@app.get("/api/v1/chains/heights")
-def _chain_heights(_user: dict = Depends(current_user)):
+def _chain_heights():
     heights = {}
     try:
         if BTC_ADDRESS:
