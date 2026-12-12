@@ -25,6 +25,8 @@ const makeMockEnvironment = ({ chainId = 1n, liquidity = 123456n, quoteOut = 250
     liquidity: async () => liquidity,
     slot0: async () => ({ sqrtPriceX96: 1n }),
   };
+  const balmzToken = { balanceOf: async () => 1000n * 10n ** 18n };
+  const wethToken = { balanceOf: async () => 1n * 10n ** 18n };
   const quoter = {
     quoteExactInputSingle: {
       staticCall: async () => {
@@ -41,6 +43,8 @@ const makeMockEnvironment = ({ chainId = 1n, liquidity = 123456n, quoteOut = 250
     providerFactory: () => provider,
     contractFactory: address => {
       if (address === BALMZ_WETH_UNISWAP_V3_POOL) return pool;
+      if (address === BALMZ_ETHEREUM_CONTRACT) return balmzToken;
+      if (address === WETH_ETHEREUM_CONTRACT) return wethToken;
       if (address === UNISWAP_V3_QUOTER_V2) return quoter;
       throw new Error("Unexpected contract");
     },
@@ -117,6 +121,8 @@ test("fetches a read-only quote and returns exact decimal output plus block meta
   assert.equal(quote.amountIn, "1.25");
   assert.equal(quote.amountOut, "0.25");
   assert.equal(quote.gasEstimate, "123456");
+  assert.equal(quote.balmzPoolBalance, "1000.0");
+  assert.equal(quote.wethPoolBalance, "1.0");
   assert.equal(quote.feeTier, 500);
   assert.equal(quote.executionEnabled, false);
   assert.equal(quote.quoteType, "read_only_onchain");
