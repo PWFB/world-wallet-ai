@@ -18,6 +18,10 @@ const POOL_ABI = [
   "function slot0() view returns (uint160 sqrtPriceX96,int24 tick,uint16 observationIndex,uint16 observationCardinality,uint16 observationCardinalityNext,uint8 feeProtocol,bool unlocked)",
 ];
 
+const ERC20_ABI = [
+  "function balanceOf(address account) view returns (uint256)",
+];
+
 const QUOTER_V2_ABI = [
   "function quoteExactInputSingle((address tokenIn,address tokenOut,uint256 amountIn,uint24 fee,uint160 sqrtPriceLimitX96) params) returns (uint256 amountOut,uint160 sqrtPriceX96After,uint32 initializedTicksCrossed,uint256 gasEstimate)",
 ];
@@ -27,6 +31,7 @@ const SUPPORTED_SYMBOLS = new Set(["BALMZ", "ETH"]);
 function makeError(code, message) {
   const error = new Error(message);
   error.code = code;
+  error.isBalmzQuoteError = true;
   return error;
 }
 
@@ -95,14 +100,18 @@ export async function getBalmzEthereumQuote({
     }
 
     const pool = contractFactory(BALMZ_WETH_UNISWAP_V3_POOL, POOL_ABI, provider);
+    const balmzToken = contractFactory(BALMZ_ETHEREUM_CONTRACT, ERC20_ABI, provider);
+    const wethToken = contractFactory(WETH_ETHEREUM_CONTRACT, ERC20_ABI, provider);
     const quoter = contractFactory(UNISWAP_V3_QUOTER_V2, QUOTER_V2_ABI, provider);
-    const [token0, token1, fee, liquidity, slot0, balmzCode, wethCode, poolCode, quoterCode] =
+    const [token0, token1, fee, liquidity, slot0, balmzPoolBalance, wethPoolBalance, balmzCode, wethCode, poolCode, quoterCode] =
       await Promise.all([
         pool.token0(),
         pool.token1(),
         pool.fee(),
         pool.liquidity(),
         pool.slot0(),
+        balmzToken.balanceOf(BALMZ_WETH_UNISWAP_V3_POOL),
+        wethToken.balanceOf(BALMZ_WETH_UNISWAP_V3_POOL),
         provider.getCode(BALMZ_ETHEREUM_CONTRACT),
         provider.getCode(WETH_ETHEREUM_CONTRACT),
         provider.getCode(BALMZ_WETH_UNISWAP_V3_POOL),
@@ -128,9 +137,11 @@ export async function getBalmzEthereumQuote({
     }
 
     const activeLiquidity = BigInt(liquidity);
+    const balmzBalance = BigInt(balmzPoolBalance);
+    const wethBalance = BigInt(wethPoolBalance);
     const sqrtPriceX96 = BigInt(readTupleValue(slot0, "sqrtPriceX96", 0) ?? 0);
-    if (activeLiquidity <= 0n || sqrtPriceX96 <= 0n) {
-      throw makeError("NO_ACTIVE_LIQUIDITY", "The BALMZ/WETH pool currently has no active liquidity for a quote.");
+    if (activeLiquidity <= 0n || sqrtPriceX96 <= 0n || balmzBalance <= 0n || wethBalance <= 0n) {
+      throw makeError("NO_ACTIVE_LIQUIDITY", "The BALMZ/WETH pool currently has no active two-sided liquidity for a quote.");
     }
 
     const tokenIn = tokenAddressFor(from);
@@ -162,6 +173,8 @@ export async function getBalmzEthereumQuote({
       amountOutRaw: amountOut.toString(),
       gasEstimate: gasEstimate.toString(),
       activeLiquidity: activeLiquidity.toString(),
+      balmzPoolBalance: formatUnits(balmzBalance, 18),
+      wethPoolBalance: formatUnits(wethBalance, 18),
       feeTier: BALMZ_WETH_FEE,
       poolAddress: BALMZ_WETH_UNISWAP_V3_POOL,
       quoterAddress: UNISWAP_V3_QUOTER_V2,
@@ -171,7 +184,7 @@ export async function getBalmzEthereumQuote({
       executionEnabled: false,
     };
   } catch (error) {
-    if (error?.code) throw error;
+    if (error?.isBalmzQuoteError) throw error;
     const message = String(error?.shortMessage || error?.reason || error?.message || "");
     if (/insufficient liquidity|no liquidity|transaction reverted|execution reverted/i.test(message)) {
       throw makeError("NO_EXECUTABLE_QUOTE", "Uniswap could not simulate this amount against the current BALMZ/WETH liquidity. No swap was submitted.");
