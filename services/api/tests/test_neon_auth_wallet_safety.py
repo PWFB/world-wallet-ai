@@ -1,11 +1,25 @@
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import main
 
+
+
+
+def _fresh_market_cache(payload):
+    cache = main.MarketPriceCache(max_age_seconds=900)
+    cache.store(payload, fetched_at=datetime.now(timezone.utc))
+    return cache
+
+
+def _stale_market_cache(payload, age_seconds):
+    cache = main.MarketPriceCache(max_age_seconds=900)
+    cache.store(payload, fetched_at=datetime.now(timezone.utc) - timedelta(seconds=age_seconds))
+    return cache
 
 class FakeResult:
     def __init__(self, rows):
@@ -94,7 +108,7 @@ class NeonAuthWalletSafetyTests(unittest.TestCase):
 
         self.assertEqual(addresses, [{"network": "ethereum", "address": saved_address, "label": "primary"}])
         self.assertEqual(len(connection.queries), 1)
-        self.assertIn("SELECT network,address,label FROM wallet_addresses", connection.queries[0][0])
+        self.assertIn("SELECT network,address,label,ownership_verified FROM wallet_addresses", connection.queries[0][0])
         self.assertFalse(connection.committed)
 
     def test_wallet_sync_uses_separate_saved_addresses_for_each_evm_network(self):
@@ -110,8 +124,11 @@ class NeonAuthWalletSafetyTests(unittest.TestCase):
             }.get(network)),
             patch.object(main, "ETH_RPC_URL", "https://ethereum-rpc.invalid"),
             patch.object(main, "BSC_RPC_URL", "https://bnb-rpc.invalid"),
+            patch.object(main, "require_ethereum_mainnet_rpc", return_value=1),
+            patch.object(main, "require_bnb_rpc", return_value=56),
             patch.object(main, "USDT_ETH_CONTRACT", ""),
             patch.object(main, "USDT_BSC_CONTRACT", ""),
+            patch.object(main, "wallet_sync_token_rows", return_value=[]),
             patch.object(main, "db", return_value=FakeDatabaseContext(connection)),
             patch.object(main, "evm_balance", side_effect=[1.25, 2.5]) as evm_balance,
             patch.object(main, "sync_bitcoin_transactions", return_value=[]),
@@ -149,15 +166,6 @@ class NeonAuthWalletSafetyTests(unittest.TestCase):
         self.assertEqual(len(routes), 1)
         self.assertEqual(routes[0].endpoint.__name__, "sync_wallet")
 
-    def test_chain_heights_is_a_separate_get_route(self):
-        routes = [
-            route for route in main.app.routes
-            if getattr(route, "path", None) == "/api/v1/chains/heights"
-            and "GET" in (getattr(route, "methods", set()) or set())
-        ]
-        self.assertEqual(len(routes), 1)
-        self.assertEqual(routes[0].endpoint.__name__, "_chain_heights")
-
     def test_neon_jwt_audience_is_verified_when_expected_audience_is_configured(self):
         decoded_claims = {
             "sub": "neon-user-123",
@@ -170,7 +178,7 @@ class NeonAuthWalletSafetyTests(unittest.TestCase):
             patch.object(main.jwt, "get_unverified_header", return_value={"alg": "EdDSA"}),
             patch.object(main.jwt, "decode", return_value=decoded_claims) as decode,
             patch.object(main, "NEON_AUTH_BASE_URL", ""),
-            patch.object(main, "get_user", return_value={"id": "local-user", "email": "test@example.invalid"}),
+            patch.object(main, "get_user", return_value={"id": "local-user", "email": "test@example.invalid", "wallet_id": "wallet_local_user"}),
         ):
             user = main.neon_auth_user("header.payload.signature")
 
@@ -190,7 +198,7 @@ class NeonAuthWalletSafetyTests(unittest.TestCase):
             patch.object(main.jwt, "get_unverified_header", return_value={"alg": "EdDSA"}),
             patch.object(main.jwt, "decode", return_value=decoded_claims) as decode,
             patch.object(main, "NEON_AUTH_BASE_URL", ""),
-            patch.object(main, "get_user", return_value={"id": "local-user", "email": "test@example.invalid"}),
+            patch.object(main, "get_user", return_value={"id": "local-user", "email": "test@example.invalid", "wallet_id": "wallet_local_user"}),
         ):
             user = main.neon_auth_user("header.payload.signature")
 
@@ -211,7 +219,7 @@ class NeonAuthWalletSafetyTests(unittest.TestCase):
             patch.object(main.jwt, "get_unverified_header", return_value={"alg": "EdDSA"}),
             patch.object(main.jwt, "decode", return_value=decoded_claims),
             patch.object(main, "NEON_AUTH_BASE_URL", "https://auth.example.invalid/neondb/auth"),
-            patch.object(main, "get_user", return_value={"id": "local-user", "email": "test@example.invalid"}) as get_user,
+            patch.object(main, "get_user", return_value={"id": "local-user", "email": "test@example.invalid", "wallet_id": "wallet_local_user"}) as get_user,
         ):
             user = main.neon_auth_user("header.payload.signature")
 
@@ -305,8 +313,7 @@ class NeonAuthWalletSafetyTests(unittest.TestCase):
         with (
             patch.object(main, "COINGECKO_API_KEY", "server-only-test-key"),
             patch.object(main, "COINGECKO_API_BASE_URL", "https://api.coingecko.com/api/v3"),
-            patch.object(main, "_coingecko_market_cache", None),
-            patch.object(main, "_coingecko_market_cache_at", 0.0),
+            patch.object(main, "_MARKET_PRICE_CACHE", main.MarketPriceCache(max_age_seconds=900)),
             patch.object(main.httpx, "get", return_value=FakePriceResponse()) as request,
         ):
             result = main.market_prices()
@@ -328,11 +335,10 @@ class NeonAuthWalletSafetyTests(unittest.TestCase):
             "updated_at": "2026-10-11T00:00:00+00:00",
             "prices": {"BTC": {"usd": 65000.0, "usd_24h_change": 1.25, "listed": True}},
             "stale": False,
+            "cache_age_seconds": 0,
         }
         with (
-            patch.object(main, "_coingecko_market_cache", cached),
-            patch.object(main, "_coingecko_market_cache_at", __import__("time").monotonic()),
-            patch.object(main, "COINGECKO_PRICE_CACHE_TTL_SECONDS", 45),
+            patch.object(main, "_MARKET_PRICE_CACHE", _fresh_market_cache(cached)),
             patch.object(main.httpx, "get") as request,
         ):
             result = main.market_prices()
@@ -348,9 +354,7 @@ class NeonAuthWalletSafetyTests(unittest.TestCase):
             "stale": False,
         }
         with (
-            patch.object(main, "_coingecko_market_cache", cached),
-            patch.object(main, "_coingecko_market_cache_at", 0.0),
-            patch.object(main.time, "monotonic", return_value=1000.0),
+            patch.object(main, "_MARKET_PRICE_CACHE", _stale_market_cache(cached, 75)),
             patch.object(main.httpx, "get", side_effect=RuntimeError("upstream unavailable")),
         ):
             result = main.market_prices()

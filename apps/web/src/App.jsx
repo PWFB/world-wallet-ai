@@ -6,7 +6,6 @@ import { readAccountWalletPage, resolveWalletPageFromHash, walletPageStorageKey 
 const FeaturePage = lazy(() => import("./FeaturePage.jsx"));
 import { authClient, getNeonAccessToken } from "./auth-client.js";
 import { getNeonTokenExpiry, isUsableNeonAccessToken } from "./neon-token.js";
-import { isUsableNeonAccessToken } from "./neon-token.js";
 import { defaultNetworkForEnvironment, networkEnvironment, normalizeNetworkId, readSelectedNetwork } from "./network-selection.js";
 import { indexVerifiedBalances } from "./verified-balances.js";
 import BrowserPage from "./BrowserPage.jsx";

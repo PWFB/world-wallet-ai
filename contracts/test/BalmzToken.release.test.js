@@ -32,7 +32,7 @@ describe("BALMZ EVM fixed-supply deployment", function () {
 
     expect(await token.name()).to.equal("BALMZ Token");
     expect(await token.symbol()).to.equal("BALMZ");
-    expect(await token.decimals()).to.equal(18);
+    expect(await token.decimals()).to.equal(18n);
 
     if (chainId === 31337 || chainId === 1) {
       expect(await token.totalSupply()).to.equal(11n * BILLION);

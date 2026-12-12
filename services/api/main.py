@@ -132,7 +132,9 @@ POLYGON_RPC_URL = os.getenv("WORLD_WALLET_POLYGON_RPC_URL", "https://polygon-rpc
 # Sepolia RPC is separate from CoinGecko market pricing. Override with a dedicated provider in production.
 SEPOLIA_RPC_URL = (os.getenv("WORLD_WALLET_SEPOLIA_RPC_URL") or os.getenv("SEPOLIA_RPC_URL") or "https://rpc.sepolia.dev").strip()
 SOLANA_DEVNET_RPC_URL = (os.getenv("WORLD_WALLET_SOLANA_DEVNET_RPC_URL") or "https://api.devnet.solana.com").strip()
-SOLANA_MAINNET_RPC_URL = (os.getenv("WORLD_WALLET_SOLANA_MAINNET_RPC_URL") or "https://api.mainnet-beta.solana.com").strip()
+SOLANA_MAINNET_RPC_URL = (os.getenv("WORLD_WALLET_SOLANA_MAINNET_RPC_URL") or os.getenv("SOLANA_RPC_URL") or "https://api.mainnet-beta.solana.com").strip()
+# Backward-compatible name for the native SOL balance reader; this is Mainnet, not Devnet.
+SOLANA_RPC_URL = SOLANA_MAINNET_RPC_URL
 SOLANA_MAINNET_SECONDARY_RPC_URL = os.getenv("WORLD_WALLET_SOLANA_MAINNET_SECONDARY_RPC_URL", "").strip()
 SOLANA_DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG"
 SOLANA_MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"
@@ -2452,54 +2454,6 @@ def solana_balance(address: str, rpc_url: str = SOLANA_RPC_URL):
     return int(result.get("value", 0)) / 1_000_000_000
 
 
-def solana_spl_token_balance(
-    owner_address: str,
-    mint_address: str,
-    decimals: int,
-    rpc_url: str = SOLANA_DEVNET_RPC_URL,
-):
-    """Read confirmed SPL token balances without signing or submitting transactions."""
-    if not valid_solana_address(owner_address):
-        raise ValueError("Invalid Solana owner address")
-    if not valid_solana_address(mint_address):
-        raise ValueError("Invalid SPL token mint address")
-    if not rpc_url:
-        raise ValueError("Solana Devnet RPC URL is not configured")
-    if int(decimals) < 0 or int(decimals) > 36:
-        raise ValueError("Invalid SPL token decimals")
-
-    result = rpc_call(
-        rpc_url,
-        "getTokenAccountsByOwner",
-        [
-            owner_address,
-            {"mint": mint_address},
-            {"encoding": "jsonParsed", "commitment": "confirmed"},
-        ],
-    )
-    if not isinstance(result, dict) or not isinstance(result.get("value"), list):
-        raise ValueError("Solana Devnet returned an invalid token-account response")
-
-    total_raw = 0
-    for entry in result["value"]:
-        try:
-            info = entry["account"]["data"]["parsed"]["info"]
-            token_amount = info["tokenAmount"]
-            account_mint = info["mint"]
-            raw_amount = token_amount["amount"]
-            account_decimals = int(token_amount["decimals"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError("Malformed SPL token-account response") from exc
-
-        if account_mint != mint_address:
-            raise ValueError("SPL token-account mint does not match the requested mint")
-        if account_decimals != int(decimals):
-            raise ValueError("SPL token decimals do not match the token registry")
-        if not str(raw_amount).isdigit():
-            raise ValueError("Invalid raw SPL token amount")
-        total_raw += int(raw_amount)
-
-    return total_raw / (10 ** int(decimals))
 
 
 def btc_balance(address: str):
