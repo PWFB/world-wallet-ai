@@ -50,3 +50,16 @@ Keep swap execution disabled until a separate implementation passes all of these
 The default PublicNode RPC is a shared, rate-limited, best-effort endpoint. Configure a reliable public or privately operated HTTPS read endpoint for production usage. Any `VITE_` environment value is included in browser assets; never place API secrets or private credentials in `VITE_ETHEREUM_RPC_URL`.
 
 This work does not modify the deployed BALMZ token or vesting contracts, move user funds, or change production wallet data.
+
+
+## OKX Web3 Swap compatibility check
+
+An authenticated, read-only backend endpoint now checks the same BALMZ/ETH direction against OKX DEX:
+- Endpoint: `POST /api/v1/swap/balmz/okx-quote` (requires a World Wallet authenticated session).
+- Uses OKX chain index `1` (Ethereum), exact BALMZ contract, the native-ETH sentinel (which OKX may normalize to WETH), Uniswap V3 liquidity source ID `53`, exact input amount in 18-decimal base units and a 15% maximum price-impact protection.
+- Requires OKX to return a non-zero quote and an Uniswap V3 route whose hop connects the exact BALMZ contract and WETH/native ETH.
+- Blocks missing/unknown price-impact results, price impact above 15%, zero output, token mismatches, and OKX honeypot flags.
+- Reports that OKX verified an Uniswap V3 route, but intentionally does **not** claim the exact 0.05% pool address is verified: OKX's documented quote response does not expose a specific pool address, and its direct-route-only option is documented as Solana-only.
+- Requires three backend-only environment variables: `OKX_ONCHAIN_API_KEY`, `OKX_ONCHAIN_API_SECRET`, and `OKX_ONCHAIN_API_PASSPHRASE`. No key or signing secret is sent to the browser.
+
+A successful OKX Uniswap V3 quote proves that OKX's aggregator can route the tested amount through a Uniswap V3 BALMZ/WETH hop. It does not prove that OKX used the exact deployed 0.05% pool contract or that every trade size can execute. The separately displayed QuoterV2 check proves only that the configured pool can simulate the specific amount at the checked block.
