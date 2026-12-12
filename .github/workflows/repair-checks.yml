@@ -23,7 +23,9 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: npm run test:auth
+      - run: npm run test:wallet-safety
+      - run: npm run test:wallet-signatures
+      - run: npm run test:navigation
       - run: npm run build
 
   backend:
