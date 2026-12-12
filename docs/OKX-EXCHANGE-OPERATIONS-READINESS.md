@@ -6,7 +6,8 @@ This document separates the **OKX Wallet provider** from the **OKX Exchange REST
 
 - The existing OKX Wallet connection reads public EVM/Solana addresses from the OKX wallet provider. It does not authenticate to the user's OKX exchange account.
 - The World Wallet Send/Withdraw flow creates an idempotent, reserved transaction request. The connected external wallet must sign and broadcast the chain transaction. The backend verifies a supplied transaction hash and receipt; it does not hold the wallet private key or broadcast the transaction.
-- The Swap page remains preview-only. It does not yet obtain executable DEX quotes or submit router transactions.
+- The Swap page remains preview-only. It now supports a read-only Ethereum Mainnet QuoterV2 simulation for the direct BALMZ/WETH pool; it does not construct or submit router transactions.
+- The in-app BALMZ DEX quote is separate from OKX Exchange Convert. No OKX Exchange API authentication or Convert trade execution has been enabled.
 - No OKX exchange REST authentication headers, API v5 transfer, conversion, order, or withdrawal client were found in this repository audit.
 
 ## OKX REST permissions to provision separately
