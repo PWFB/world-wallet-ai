@@ -157,7 +157,7 @@ export async function getBalmzEthereumQuote({
       toSymbol: to,
       tokenIn,
       tokenOut,
-      amountIn: formatUnits(amountIn, 18),
+      amountIn: String(amount).trim(),
       amountOut: formatUnits(amountOut, 18),
       amountOutRaw: amountOut.toString(),
       gasEstimate: gasEstimate.toString(),
