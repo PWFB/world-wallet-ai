@@ -223,9 +223,16 @@ def get_balmz_okx_dex_quote(
     elif actual_to != expected_to:
         raise BalmzOkxQuoteError("okx_output_mismatch", "OKX returned a quote for a different output token.", 502)
 
+    raw_price_impact = quote.get("priceImpactPercentage")
+    if raw_price_impact is None or str(raw_price_impact).strip().lower() in {"", "null", "none"}:
+        raise BalmzOkxQuoteError(
+            "price_impact_too_high",
+            "OKX did not provide a measurable price impact, so the quote is blocked.",
+            409,
+        )
     try:
         amount_out_raw = int(str(quote.get("toTokenAmount", "")))
-        price_impact = Decimal(str(quote.get("priceImpactPercentage")))
+        price_impact = Decimal(str(raw_price_impact))
     except (ValueError, InvalidOperation):
         raise BalmzOkxQuoteError("malformed_okx_quote", "OKX returned malformed output or price-impact data.", 502) from None
     if amount_out_raw <= 0:
