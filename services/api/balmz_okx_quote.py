@@ -222,6 +222,9 @@ def get_balmz_okx_dex_quote(
         pass
     elif actual_to != expected_to:
         raise BalmzOkxQuoteError("okx_output_mismatch", "OKX returned a quote for a different output token.", 502)
+    for returned_token, symbol in ((returned_from, from_asset), (returned_to, to_asset)):
+        if str(returned_token.get("decimal", "")) != "18":
+            raise BalmzOkxQuoteError("okx_decimal_mismatch", f"OKX returned unexpected decimals for {symbol}.", 502)
 
     raw_price_impact = quote.get("priceImpactPercentage")
     if raw_price_impact is None or str(raw_price_impact).strip().lower() in {"", "null", "none"}:
