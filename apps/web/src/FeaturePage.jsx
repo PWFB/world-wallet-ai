@@ -3632,7 +3632,7 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
         if (requestGeneration === okxDexQuoteGenerationRef.current) setOkxDexQuoteBusy(false);
       }
     };
-    const okxQuoteIsCurrent = Boolean(okxDexQuote && okxDexQuote.fromSymbol === swapFrom && okxDexQuote.toSymbol === swapTo && okxDexQuote.amountInBaseUnits === String(Math.round(parsedSwapAmount * 1e18)));
+    const okxQuoteIsCurrent = Boolean(okxDexQuote && okxDexQuote.fromSymbol === swapFrom && okxDexQuote.toSymbol === swapTo);
     return <section className="content feature-content wallet-action-page">
       <div className="page-heading"><div><p className="eyebrow">WALLET / CONVERT</p><h1>Convert BALMZ</h1><p className="muted">Read a fresh quote from the Ethereum Mainnet BALMZ/WETH liquidity pool. No transaction is sent.</p></div><button className="secondary" onClick={() => setActive("Dashboard")}>← Dashboard</button></div>
       <div className="wallet-swap-layout">
