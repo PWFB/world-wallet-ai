@@ -206,6 +206,14 @@ def get_balmz_okx_dex_quote(
             "OKX returned no route for this BALMZ amount on Ethereum Mainnet.",
             status_code=409,
         )
+    if str(quote.get("chainIndex", "")) != "1" or str(quote.get("swapMode", "")) != "exactIn":
+        raise BalmzOkxQuoteError("okx_quote_scope_mismatch", "OKX returned a quote for a different chain or swap mode.", 502)
+    try:
+        returned_input_amount = int(str(quote.get("fromTokenAmount", "")))
+    except (ValueError, TypeError):
+        returned_input_amount = -1
+    if returned_input_amount != amount_base_units:
+        raise BalmzOkxQuoteError("okx_input_amount_mismatch", "OKX did not quote the exact requested input amount.", 502)
 
     returned_from = quote.get("fromToken") if isinstance(quote.get("fromToken"), dict) else {}
     returned_to = quote.get("toToken") if isinstance(quote.get("toToken"), dict) else {}
