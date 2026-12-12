@@ -1739,6 +1739,10 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
   const [swapQuoteBusy, setSwapQuoteBusy] = useState(false);
   const [swapQuoteError, setSwapQuoteError] = useState("");
   const swapQuoteGenerationRef = useRef(0);
+  const [okxDexQuote, setOkxDexQuote] = useState(null);
+  const [okxDexQuoteBusy, setOkxDexQuoteBusy] = useState(false);
+  const [okxDexQuoteError, setOkxDexQuoteError] = useState("");
+  const okxDexQuoteGenerationRef = useRef(0);
   const [addressMessage, setAddressMessage] = useState("");
   const [okxProvider, setOkxProvider] = useState(null);
   const [okxAccount, setOkxAccount] = useState("");
@@ -3570,9 +3574,13 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
     );
     const resetSwapQuote = () => {
       swapQuoteGenerationRef.current += 1;
+      okxDexQuoteGenerationRef.current += 1;
       setSwapQuote(null);
       setSwapQuoteError("");
       setSwapQuoteBusy(false);
+      setOkxDexQuote(null);
+      setOkxDexQuoteError("");
+      setOkxDexQuoteBusy(false);
       setSwapNotice("");
     };
     const requestSwapQuote = async () => {
@@ -3597,6 +3605,34 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
         if (requestGeneration === swapQuoteGenerationRef.current) setSwapQuoteBusy(false);
       }
     };
+    const requestOkxDexQuote = async () => {
+      if (!swapAmountValid || !supportedPair || okxDexQuoteBusy) return;
+      const requestGeneration = ++okxDexQuoteGenerationRef.current;
+      setOkxDexQuoteBusy(true);
+      setOkxDexQuote(null);
+      setOkxDexQuoteError("");
+      try {
+        const response = await fetch(apiBaseUrl + "/api/v1/swap/balmz/okx-quote", {
+          method: "POST",
+          headers: await walletAuthHeaders(accessToken, { "Content-Type": "application/json" }),
+          body: JSON.stringify({ amount: swapAmount, from_symbol: swapFrom, to_symbol: swapTo }),
+          cache: "no-store",
+        });
+        const data = await response.json().catch(() => ({}));
+        if (requestGeneration !== okxDexQuoteGenerationRef.current) return;
+        if (!response.ok) throw new Error(data.detail || "OKX could not confirm a Uniswap V3 BALMZ/WETH route.");
+        if (data.routeVerified !== true || data.routeProtocol !== "Uniswap V3" || data.executionEnabled !== false) {
+          throw new Error("OKX returned a response that did not pass the expected read-only route checks.");
+        }
+        setOkxDexQuote(data);
+      } catch (error) {
+        if (requestGeneration !== okxDexQuoteGenerationRef.current) return;
+        setOkxDexQuoteError(error?.message || "OKX DEX route verification is unavailable.");
+      } finally {
+        if (requestGeneration === okxDexQuoteGenerationRef.current) setOkxDexQuoteBusy(false);
+      }
+    };
+    const okxQuoteIsCurrent = Boolean(okxDexQuote && okxDexQuote.fromSymbol === swapFrom && okxDexQuote.toSymbol === swapTo && okxDexQuote.amountInBaseUnits === String(Math.round(parsedSwapAmount * 1e18)));
     return <section className="content feature-content wallet-action-page">
       <div className="page-heading"><div><p className="eyebrow">WALLET / CONVERT</p><h1>Convert BALMZ</h1><p className="muted">Read a fresh quote from the Ethereum Mainnet BALMZ/WETH liquidity pool. No transaction is sent.</p></div><button className="secondary" onClick={() => setActive("Dashboard")}>← Dashboard</button></div>
       <div className="wallet-swap-layout">
@@ -3623,11 +3659,22 @@ export default function FeaturePage({ accountName = "", accountEmail = "", selec
             <a href={"https://etherscan.io/address/" + BALMZ_WETH_UNISWAP_V3_POOL} target="_blank" rel="noopener noreferrer">View BALMZ/WETH pool ↗</a>
           </div>}
           <button type="button" className="primary feature-submit wallet-submit" onClick={requestSwapQuote} disabled={!swapAmountValid || !supportedPair || swapQuoteBusy}>{swapQuoteBusy ? "Checking quote…" : "Check live on-chain quote"}</button>
+          <button type="button" className="secondary wallet-submit" onClick={requestOkxDexQuote} disabled={!swapAmountValid || !supportedPair || okxDexQuoteBusy}>{okxDexQuoteBusy ? "Checking OKX route…" : "Verify route with OKX Web3 Swap"}</button>
+          {okxDexQuoteError && <div role="alert" className="feature-error">{okxDexQuoteError}</div>}
+          {okxDexQuoteBusy && <div className="wallet-network-check"><span>…</span><div><b>Checking OKX DEX</b><small>Requesting an authenticated quote limited to OKX Uniswap V3 liquidity.</small></div></div>}
+          {okxQuoteIsCurrent && <div className="balmz-quote-details" role="status">
+            <div><b>OKX Uniswap V3 route verified</b><small>{okxDexQuote.quotedAt} · Ethereum Mainnet</small></div>
+            <div><span>OKX quoted output</span><b>{okxDexQuote.amountOut} {okxDexQuote.toSymbol}</b></div>
+            <div><span>Price impact</span><b>{(Number(okxDexQuote.priceImpactRatio) * 100).toFixed(2)}%</b></div>
+            <div><span>Estimated gas</span><b>{okxDexQuote.estimatedGas || "Not returned"}</b></div>
+            <div><span>Specific pool address</span><b>{okxDexQuote.specificPoolAddressVerified ? "Verified" : "Not exposed by OKX"}</b></div>
+            <small>{okxDexQuote.note}</small>
+          </div>}
           <button type="button" className="secondary wallet-submit" disabled aria-disabled="true">Swap execution is not enabled</button>
-          <p className="wallet-form-footnote">This is a read-only quote, not a guaranteed fill. It does not verify your wallet balance or allowance. World Wallet AI does not request token approval, sign a transaction, submit a swap, or broadcast funds from this screen. A separate implementation and your explicit approval would be required to execute any conversion.</p>
+          <p className="wallet-form-footnote">This is a read-only quote, not a guaranteed fill. It does not verify your wallet balance or allowance. World Wallet AI does not request token approval, sign a transaction, submit a swap, or broadcast funds from this screen. OKX route verification is read-only; the quote API does not disclose the exact pool address. A separate implementation and your explicit approval would be required to execute any conversion.</p>
         </article>
         <aside className="wallet-review-column">
-          <article className="panel wallet-review-card"><span className="feature-kicker">CONVERSION SUMMARY</span><div className="wallet-summary-row"><span>Network</span><b>Ethereum Mainnet · chain ID 1</b></div><div className="wallet-summary-row"><span>From</span><b>{swapFrom}</b></div><div className="wallet-summary-row"><span>To</span><b>{swapTo === "ETH" ? "WETH (ETH equivalent)" : swapTo}</b></div><div className="wallet-summary-row"><span>Pay amount</span><b>{swapAmountValid ? swapAmount + " " + swapFrom : "—"}</b></div><div className="wallet-summary-row"><span>Quoted output</span><b>{quoteIsCurrent ? swapQuote.amountOut + " " + swapTo : "No quote yet"}</b></div><div className="wallet-summary-row"><span>Pool BALMZ balance</span><b>{quoteIsCurrent ? swapQuote.balmzPoolBalance + " BALMZ" : "Not checked"}</b></div><div className="wallet-summary-row"><span>Pool WETH balance</span><b>{quoteIsCurrent ? swapQuote.wethPoolBalance + " WETH" : "Not checked"}</b></div><div className="wallet-summary-row"><span>Pool active liquidity</span><b>{quoteIsCurrent ? "Non-zero at quote time" : "Not checked"}</b></div><div className="wallet-summary-row"><span>Quote block</span><b>{quoteIsCurrent ? Number(swapQuote.blockNumber).toLocaleString() : "—"}</b></div></article>
+          <article className="panel wallet-review-card"><span className="feature-kicker">CONVERSION SUMMARY</span><div className="wallet-summary-row"><span>Network</span><b>Ethereum Mainnet · chain ID 1</b></div><div className="wallet-summary-row"><span>From</span><b>{swapFrom}</b></div><div className="wallet-summary-row"><span>To</span><b>{swapTo === "ETH" ? "WETH (ETH equivalent)" : swapTo}</b></div><div className="wallet-summary-row"><span>Pay amount</span><b>{swapAmountValid ? swapAmount + " " + swapFrom : "—"}</b></div><div className="wallet-summary-row"><span>Quoted output</span><b>{quoteIsCurrent ? swapQuote.amountOut + " " + swapTo : "No quote yet"}</b></div><div className="wallet-summary-row"><span>Pool BALMZ balance</span><b>{quoteIsCurrent ? swapQuote.balmzPoolBalance + " BALMZ" : "Not checked"}</b></div><div className="wallet-summary-row"><span>Pool WETH balance</span><b>{quoteIsCurrent ? swapQuote.wethPoolBalance + " WETH" : "Not checked"}</b></div><div className="wallet-summary-row"><span>Pool active liquidity</span><b>{quoteIsCurrent ? "Non-zero at quote time" : "Not checked"}</b></div><div className="wallet-summary-row"><span>Quote block</span><b>{quoteIsCurrent ? Number(swapQuote.blockNumber).toLocaleString() : "—"}</b></div><div className="wallet-summary-row"><span>OKX route</span><b>{okxQuoteIsCurrent ? "Uniswap V3 verified" : "Not checked"}</b></div></article>
           <article className="panel wallet-safety-card"><span className="wallet-safety-shield">✓</span><div><b>Read-only by design</b><p>Only public contract reads and an eth_call quote simulation are used. No wallet connection or signature is requested.</p></div></article>
           <article className="panel wallet-safety-card"><span className="wallet-safety-shield">!</span><div><b>Only one verified route is configured</b><p>Direct BALMZ ↔ WETH on Ethereum Mainnet. BALMZ conversions to USDT, USDC, BTC or BNB are not advertised until a real route is independently checked.</p></div></article>
         </aside>
