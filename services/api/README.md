@@ -143,3 +143,17 @@ Existing user-authenticated routes:
 - `DELETE /api/v1/bankconnect/connections/{connection_id}` — removes that user's bank connection.
 
 The Android APT no longer ships Plaid Link or calls these legacy routes for its current Private Services flows. The web frontend also does not currently expose a Plaid Link screen. These routes are not part of crypto purchase or US bank payout processing. Never collect bank login credentials or bank-issued OTPs in BALMZ.
+
+
+## OKX Web3 DEX quote verifier (read-only)
+
+The authenticated `POST /api/v1/swap/balmz/okx-quote` endpoint checks whether OKX DEX can return a quote for the exact Ethereum Mainnet BALMZ token against ETH/WETH through Uniswap V3. Configure these variables on the API/backend service only:
+
+- `OKX_ONCHAIN_API_KEY`
+- `OKX_ONCHAIN_API_SECRET`
+- `OKX_ONCHAIN_API_PASSPHRASE`
+- Optional `OKX_ONCHAIN_BASE_URL` (defaults to `https://web3.okx.com`)
+
+Create an Onchain OS / DEX API credential with the minimum read-only API scope required by OKX. Keep its secret server-side; do not place any value in Vite variables, browser storage, source control, chat or logs. The verifier limits its quote request to OKX liquidity source ID 53 (Uniswap V3), caps accepted price impact at 15%, and fails closed when the route does not connect the exact BALMZ contract and WETH. It does not request approvals, return transaction data, submit a swap, or broadcast.
+
+An OKX DEX quote is not an OKX Exchange Convert quote. The DEX quote tests public on-chain liquidity through OKX's Web3 aggregator; Exchange Convert remains subject to OKX's centralized product support for the asset.
