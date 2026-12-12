@@ -67,6 +67,11 @@ except ModuleNotFoundError:
     # Supports running from services/api (e.g. `uvicorn main:app`) as well as repo root.
     from market_price_cache import MarketPriceCache
 
+try:
+    from services.api.balmz_okx_quote import BalmzOkxQuoteError, get_balmz_okx_dex_quote
+except ModuleNotFoundError:
+    from balmz_okx_quote import BalmzOkxQuoteError, get_balmz_okx_dex_quote
+
 logger = logging.getLogger(__name__)
 app = FastAPI(title="World Wallet AI API", version="1.0.0")
 
@@ -6779,6 +6784,22 @@ def balmz_presale_status(user: dict = Depends(current_user)):
 # Serialize cache misses: concurrent dashboard panels share one provider refresh
 # rather than each spawning a separate provider request burst.
 _MARKET_PRICE_REFRESH_LOCK = Lock()
+
+
+@app.post("/api/v1/swap/balmz/okx-quote")
+def balmz_okx_quote_preview(payload: dict, user: dict = Depends(current_user)):
+    """Authenticated, read-only OKX DEX route check for the deployed BALMZ token."""
+    amount = payload.get("amount") if isinstance(payload, dict) else None
+    from_symbol = payload.get("from_symbol") if isinstance(payload, dict) else None
+    to_symbol = payload.get("to_symbol") if isinstance(payload, dict) else None
+    try:
+        return get_balmz_okx_dex_quote(
+            amount=amount,
+            from_symbol=from_symbol,
+            to_symbol=to_symbol,
+        )
+    except BalmzOkxQuoteError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.args[0]) from exc
 
 
 @app.get("/api/v1/prices/market")

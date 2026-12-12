@@ -47,4 +47,5 @@ jobs:
           npm run test:wallet-backups
           npm run test:wallet-signatures
           npm run test:token-amount
+          npm run test:balmz-convert
           npm run test:solana-delivery
