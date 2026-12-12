@@ -276,7 +276,7 @@ describe("BalmzToken fixed-supply deployment", function () {
     const beneficiaryAfter = await token.balanceOf(beneficiary);
 
     expect(releaserAfter).to.equal(releaserBefore);
-    expect(beneficiaryAfter).to.be.gt(beneficiaryBefore);
+    expect(beneficiaryAfter > beneficiaryBefore).to.equal(true);
     expect(await vesting.released()).to.equal(
       beneficiaryAfter - beneficiaryBefore
     );
