@@ -2132,3 +2132,12 @@
 .balmz-quote-details a{font-size:9px;color:#ff9c54;text-decoration:none}
 .balmz-quote-details a:hover{text-decoration:underline}
 @media(max-width:600px){.balmz-quote-details{padding:11px}.balmz-quote-details>div{font-size:9px}}
+
+
+/* World Wallet AI sign-in: two supported methods, with accessible focus states. */
+.ww-auth-switch{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:22px}
+.ww-auth-switch button{min-height:44px;padding:10px 8px;font-size:11px;font-weight:700}
+.ww-auth-switch button:focus-visible,.ww-auth-submit:focus-visible,.ww-text-link:focus-visible{outline:2px solid #ffb36f;outline-offset:3px}
+.ww-auth-options{justify-content:flex-end}
+.ww-auth-form>.ww-text-link{justify-self:start}
+.ww-auth-form>.ww-auth-note{margin-top:2px}
