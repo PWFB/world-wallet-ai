@@ -688,10 +688,8 @@ function App() {
   const [registerMode, setRegisterMode] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
-  const [passwordMode, setPasswordMode] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [otpCode, setOtpCode] = useState("");
-  const [otpRequested, setOtpRequested] = useState(false);
   const [registrationVerificationPending, setRegistrationVerificationPending] = useState(false);
   const [passwordResetToken, setPasswordResetToken] = useState(() => new URLSearchParams(window.location.search).get("token") || "");
   const [resetPassword, setResetPassword] = useState("");
@@ -840,6 +838,7 @@ function App() {
     setPinRecoveryCode("");
     setPinError("");
     setShowLogin(true);
+    setAuthMethod("email");
     setAuthRestoring(false);
   }
 
@@ -1155,7 +1154,7 @@ function App() {
       if (!cancelled) {
         setAuthRestoring(false);
         setShowLogin(true);
-        setLoginError(({ github: "GitHub", twitter: "X", telegram: "Telegram", google: "Google" }[socialReturn] || "Social") + " session could not be restored. Please sign in again.");
+        setLoginError("Google session could not be restored. Please sign in again.");
         try { sessionStorage.removeItem("world_wallet_google_return"); } catch {}
             try { sessionStorage.removeItem("world_wallet_social_return"); } catch {}
         if (window.location.search) {
@@ -1837,7 +1836,6 @@ function App() {
         setAuthMessage(data.message || "Enter the verification code sent to your email.");
       } else {
         setRegisterMode(false);
-        setPasswordMode(true);
         setAuthMessage(data.message || "Registration submitted. Check your email to continue.");
       }
     } catch (error) {
@@ -1922,7 +1920,6 @@ function App() {
 
       await beginSecurityPinGate(token, relayData.user || null);
       setLoginPassword("");
-      setPasswordMode(false);
       setAuthMessage("");
     } catch (error) {
       setLoginError(error.message || "Unable to sign in with password");
@@ -1999,50 +1996,6 @@ function App() {
     }
   }
 
-  async function requestEmailOtp() {
-    setLoginError("");
-    setAuthBusy(true);
-    try {
-      const email = loginEmail.trim().toLowerCase();
-      if (!email) throw new Error("Enter your email address.");
-      const response = await fetch(API_BASE_URL + "/api/v1/auth/neon/send-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || "Unable to send the sign-in code.");
-      setOtpRequested(true);
-    } catch (error) {
-      setLoginError(error.message || "Unable to send the sign-in code");
-    } finally {
-      setAuthBusy(false);
-    }
-  }
-
-  async function verifyEmailOtp() {
-    setLoginError("");
-    setAuthBusy(true);
-    try {
-      const email = loginEmail.trim().toLowerCase();
-      const response = await fetch(API_BASE_URL + "/api/v1/auth/neon/otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, otp: otpCode.trim() }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || "Invalid or expired code.");
-      if (!data.access_token) throw new Error("Secure wallet token was not returned.");
-      await beginSecurityPinGate(data.access_token, data.user || null);
-      setOtpCode("");
-      setOtpRequested(false);
-    } catch (error) {
-      setLoginError(error.message || "Unable to verify the sign-in code");
-    } finally {
-      setAuthBusy(false);
-    }
-  }
-
   async function handleSocialSignIn(provider) {
     if (provider !== "google") {
       setLoginError("Google is the only supported social sign-in method.");
@@ -2069,19 +2022,6 @@ function App() {
       sessionStorage.removeItem("world_wallet_google_return");
       sessionStorage.removeItem("world_wallet_social_return");
       setLoginError(error.message || (providerName + " Sign-In unavailable. Check that the provider is enabled in Neon Auth."));
-      setAuthBusy(false);
-    }
-  }
-
-  async function handleBiometricSignIn() {
-    setLoginError("");
-    setAuthBusy(true);
-    try {
-      if (!window.PublicKeyCredential || !navigator.credentials) throw new Error("Fingerprint/Face Unlock is not available in this browser or device.");
-      throw new Error("Fingerprint/Face Unlock is ready for WebAuthn; secure server challenge verification must be enabled before it can sign in.");
-    } catch (error) {
-      setLoginError(error.message || "Biometric sign-in unavailable");
-    } finally {
       setAuthBusy(false);
     }
   }
@@ -2432,15 +2372,14 @@ function App() {
     return (<div className="ww-auth-shell"><div className="ww-auth-glow ww-auth-glow-a"/><div className="ww-auth-glow ww-auth-glow-b"/>
       <header className="ww-auth-top ww-auth-top-compact"><div className="ww-auth-brand"><img className="ww-shield-logo" src="/world-wallet-ai-logo.svg" alt="" /><b>WORLD WALLET <em>AI</em></b></div><button className="ww-auth-home" type="button" onClick={() => { setShowLogin(false); setLoginError(""); setAuthMessage(""); }}>← Back to home</button></header>
       <section className="ww-auth-layout"><div className="ww-auth-copy"><span className="ww-live-badge"><i/> THE INTELLIGENT DIGITAL WALLET</span><h1>Your Crypto.<br/><em>Your Freedom.</em></h1><p>Securely manage your available balance, digital assets and wallet activity from one intelligent dashboard, powered by BALMZ AI.</p><div className="ww-auth-points"><div><b>◈</b><span><strong>Multi-Chain Support</strong><small>Supported assets and networks in one workspace.</small></span></div><div><b>◇</b><span><strong>Secure &amp; Private</strong><small>Authenticated access with non-custodial wallet architecture.</small></span></div><div><b>✦</b><span><strong>AI-Powered Insights</strong><small>BALMZ AI helps interpret live wallet information.</small></span></div></div><div className="ww-auth-status"><i/> World Wallet AI • Production authentication</div></div>
-      <form className="ww-auth-card" onSubmit={e => {e.preventDefault();if(registerMode)handleRegister();else if(passwordMode)handlePasswordSignIn();else requestEmailOtp()}}><div className="ww-auth-card-head"><div className="ww-auth-card-icon"><img src="/world-wallet-ai-logo.svg" alt="" /></div><div><small>{registerMode?"CREATE ACCOUNT":recoveryMode?"ACCOUNT RECOVERY":"SECURE ACCESS"}</small><h2>{registerMode?"Create your account":recoveryMode?"Recover access":"Welcome Back"}</h2><p>{registerMode?"Register for your World Wallet AI wallet.":recoveryMode?"Use the secure link sent to your registered Gmail account to set or reset your password.":"Sign in to your World Wallet AI account."}</p></div></div>
-      {!registerMode&&!recoveryMode&&<div className="ww-auth-switch"><button type="button" className={passwordMode?"active":""} onClick={() => {setPasswordMode(true);setAuthMethod("email");setOtpRequested(false);setLoginError("");setAuthMessage("")}}>Password</button><button type="button" className={!passwordMode&&authMethod==="email"?"active":""} onClick={() => {setPasswordMode(false);setAuthMethod("email");setOtpRequested(false);setOtpCode("");setLoginError("");setAuthMessage("")}}>Email OTP</button><button type="button" className={authMethod==="google"?"active google-tab":""} onClick={() => {setAuthMethod("google");setPasswordMode(false);setLoginError("")}}>G&nbsp;&nbsp;Google</button></div>}
-      {registerMode?(registrationVerificationPending?<div className="ww-auth-form"><label><span>Email verification code</span><div className="ww-field"><i>⌗</i><input inputMode="numeric" maxLength="12" value={otpCode} onChange={e=>setOtpCode(e.target.value.replace(/\D/g,"").slice(0,12))} placeholder="Enter the code sent to your email" autoComplete="one-time-code" required/></div></label>{authMessage&&<div className="ww-auth-message">{authMessage}</div>}{loginError&&<div className="ww-auth-error"><b>!</b><span><strong>Verification failed</strong><small>{loginError}</small></span></div>}<button className="ww-auth-submit" type="button" onClick={verifyRegistrationEmail} disabled={authBusy||otpCode.trim().length<4}>{authBusy?"Verifying…":"Verify email & continue"} <b>→</b></button><button className="ww-text-link" type="button" onClick={resendRegistrationVerification} disabled={authBusy}>Resend verification code</button><button className="ww-text-link" type="button" onClick={()=>{setRegistrationVerificationPending(false);setOtpCode("");setLoginError("");setAuthMessage("")}}>Back to registration</button></div>:<div className="ww-auth-form"><label><span>Your name</span><div className="ww-field"><i>◉</i><input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="Full name" autoComplete="name" maxLength={100} required/></div></label><label><span>Email address</span><div className="ww-field"><i>✉</i><input type="email" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="Email address" autoComplete="email" required/></div></label><label><span>Password (at least 8 characters)</span><div className="ww-field ww-password-field"><i>⌑</i><input type={showPassword?"text":"password"} value={loginPassword} onChange={e=>setLoginPassword(e.target.value)} placeholder="Create a password" autoComplete="new-password" minLength={8} required/><button type="button" className="ww-password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"}>{showPassword?"◉":"◌"}</button></div></label>{authMessage&&<div className="ww-auth-message">{authMessage}</div>}{loginError&&<div className="ww-auth-error"><b>!</b><span><strong>Registration failed</strong><small>{loginError}</small></span></div>}<button className="ww-auth-submit" type="submit" disabled={authBusy}>{authBusy?"Creating account…":"Create account"} <b>→</b></button><button className="ww-text-link" type="button" onClick={()=>{setRegistrationVerificationPending(true);setOtpCode("");setAuthMessage("Enter the verification code already sent to your email, or resend a new one.");setLoginError("")}} disabled={!loginEmail.trim()}>Already signed up? Verify email</button><div className="ww-register-social"><span>Or create your account with</span><button type="button" onClick={()=>handleSocialSignIn("google")} disabled={authBusy}>G&nbsp; Continue with Google</button></div><button className="ww-text-link" type="button" onClick={()=>{setRegisterMode(false);setLoginError("");setAuthMessage("");setPasswordMode(true)}}>Already have an account? Sign in</button></div>):!recoveryMode&&authMethod==="google"?<div className="ww-auth-form"><button className="ww-auth-submit ww-google-button ww-social-google" type="button" onClick={() => handleSocialSignIn("google")} disabled={authBusy}>{authBusy?"Connecting…":"Continue with Google"}</button><p className="ww-auth-note"><span>✓</span> Google authentication is handled by Neon Auth.</p></div>:
+      <form className="ww-auth-card" onSubmit={e => {e.preventDefault();if(registerMode)handleRegister();else if(authMethod==="email")handlePasswordSignIn()}}><div className="ww-auth-card-head"><div className="ww-auth-card-icon"><img src="/world-wallet-ai-logo.svg" alt="" /></div><div><small>{registerMode?"CREATE ACCOUNT":recoveryMode?"ACCOUNT RECOVERY":"SECURE ACCESS"}</small><h2>{registerMode?"Create your account":recoveryMode?"Recover access":"Welcome Back"}</h2><p>{registerMode?"Register for your World Wallet AI wallet.":recoveryMode?"Use the secure link sent to your registered Gmail account to set or reset your password.":"Sign in to your World Wallet AI account."}</p></div></div>
+      {!registerMode&&!recoveryMode&&<div className="ww-auth-switch" role="group" aria-label="Choose sign-in method"><button type="button" className={authMethod==="email"?"active":""} onClick={() => {setAuthMethod("email");setLoginError("");setAuthMessage("")}}>Email &amp; password</button><button type="button" className={authMethod==="google"?"active google-tab":""} onClick={() => {setAuthMethod("google");setLoginError("");setAuthMessage("")}}>G&nbsp;&nbsp;Google</button></div>}
+      {registerMode?(registrationVerificationPending?<div className="ww-auth-form"><label><span>Email verification code</span><div className="ww-field"><i>⌗</i><input inputMode="numeric" maxLength="12" value={otpCode} onChange={e=>setOtpCode(e.target.value.replace(/\D/g,"").slice(0,12))} placeholder="Enter the code sent to your email" autoComplete="one-time-code" required/></div></label>{authMessage&&<div className="ww-auth-message">{authMessage}</div>}{loginError&&<div className="ww-auth-error"><b>!</b><span><strong>Verification failed</strong><small>{loginError}</small></span></div>}<button className="ww-auth-submit" type="button" onClick={verifyRegistrationEmail} disabled={authBusy||otpCode.trim().length<4}>{authBusy?"Verifying…":"Verify email & continue"} <b>→</b></button><button className="ww-text-link" type="button" onClick={resendRegistrationVerification} disabled={authBusy}>Resend verification code</button><button className="ww-text-link" type="button" onClick={()=>{setRegistrationVerificationPending(false);setOtpCode("");setLoginError("");setAuthMessage("")}}>Back to registration</button></div>:<div className="ww-auth-form"><label><span>Your name</span><div className="ww-field"><i>◉</i><input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="Full name" autoComplete="name" maxLength={100} required/></div></label><label><span>Email address</span><div className="ww-field"><i>✉</i><input type="email" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="Email address" autoComplete="email" required/></div></label><label><span>Password (at least 8 characters)</span><div className="ww-field ww-password-field"><i>⌑</i><input type={showPassword?"text":"password"} value={loginPassword} onChange={e=>setLoginPassword(e.target.value)} placeholder="Create a password" autoComplete="new-password" minLength={8} required/><button type="button" className="ww-password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"}>{showPassword?"◉":"◌"}</button></div></label>{authMessage&&<div className="ww-auth-message">{authMessage}</div>}{loginError&&<div className="ww-auth-error"><b>!</b><span><strong>Registration failed</strong><small>{loginError}</small></span></div>}<button className="ww-auth-submit" type="submit" disabled={authBusy}>{authBusy?"Creating account…":"Create account"} <b>→</b></button><button className="ww-text-link" type="button" onClick={()=>{setRegistrationVerificationPending(true);setOtpCode("");setAuthMessage("Enter the verification code already sent to your email, or resend a new one.");setLoginError("")}} disabled={!loginEmail.trim()}>Already signed up? Verify email</button><div className="ww-register-social"><span>Or create your account with</span><button type="button" onClick={()=>handleSocialSignIn("google")} disabled={authBusy}>G&nbsp; Continue with Google</button></div><button className="ww-text-link" type="button" onClick={()=>{setRegisterMode(false);setLoginError("");setAuthMessage("");}}>Already have an account? Sign in</button></div>):!recoveryMode&&authMethod==="google"?<div className="ww-auth-form"><button className="ww-auth-submit ww-google-button ww-social-google" type="button" onClick={() => handleSocialSignIn("google")} disabled={authBusy}>{authBusy?"Connecting…":"Continue with Google"}</button><p className="ww-auth-note"><span>✓</span> Google authentication is handled by Neon Auth.</p><button className="ww-text-link" type="button" onClick={() => {setAuthMethod("email");setLoginError("");setAuthMessage("")}}>Use email &amp; password</button></div>:
       <div className="ww-auth-form"><label><span>Email address</span><div className="ww-field"><i>✉</i><input type="email" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="Email address" autoComplete="email" required/></div></label>
       {recoveryMode?(passwordResetToken?<><label><span>New password</span><div className="ww-field ww-password-field"><i>⌑</i><input type={showPassword?"text":"password"} value={resetPassword} onChange={e=>setResetPassword(e.target.value)} placeholder="At least 8 characters" autoComplete="new-password" minLength={8} required/></div></label><label><span>Confirm new password</span><div className="ww-field"><i>⌑</i><input type="password" value={resetPasswordConfirm} onChange={e=>setResetPasswordConfirm(e.target.value)} placeholder="Confirm new password" autoComplete="new-password" minLength={8} required/></div></label><button className="ww-auth-submit" type="button" onClick={completePasswordReset} disabled={authBusy}>{authBusy?"Updating password…":"Set password & enter wallet"} <b>→</b></button></>:<><p className="ww-auth-note">We will send a one-time password setup link to the Gmail address registered to this account. You must open that email to choose a new password.</p><button className="ww-auth-submit" type="button" onClick={requestPasswordReset} disabled={authBusy}>{authBusy?"Sending setup link…":"Send password setup / reset link"} <b>→</b></button></>):
-      passwordMode?<><label><span>Password</span><div className="ww-field ww-password-field"><i>⌑</i><input type={showPassword ? "text" : "password"} value={loginPassword} onChange={e=>setLoginPassword(e.target.value)} placeholder="Password" autoComplete="current-password" required/><button type="button" className="ww-password-toggle" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"}>{showPassword ? "◉" : "◌"}</button></div></label><div className="ww-auth-options"><span>☑ Remember me</span><button type="button" onClick={() => {setRecoveryMode(true);setOtpRequested(false);setOtpCode("");setLoginError("")}}>Forgot password?</button></div><button className="ww-auth-submit" type="submit" disabled={authBusy}>{authBusy?"Signing in…":"Sign In"} <b>→</b></button><button className="ww-text-link" type="button" onClick={() => {setPasswordMode(false);setOtpRequested(false);setLoginError("")}}>Use email OTP instead</button></>:
-      otpRequested?<><label><span>6-digit code</span><div className="ww-field"><i>⌗</i><input inputMode="numeric" pattern="[0-9]{6}" maxLength="6" value={otpCode} onChange={e=>setOtpCode(e.target.value)} placeholder="000000" autoComplete="one-time-code" required/></div></label><button className="ww-auth-submit" type="button" onClick={verifyEmailOtp} disabled={authBusy||otpCode.length!==6}>Verify &amp; enter wallet <b>→</b></button><button className="ww-text-link" type="button" onClick={requestEmailOtp} disabled={authBusy}>Send a new code</button></>:<><button className="ww-auth-submit" type="button" onClick={requestEmailOtp} disabled={authBusy}>Send secure code <b>→</b></button><button className="ww-text-link" type="button" onClick={() => setPasswordMode(true)}>Use email &amp; password</button></>}
-      {recoveryMode&&<button className="ww-text-link" type="button" onClick={() => {setRecoveryMode(false);setOtpRequested(false);setOtpCode("");setLoginError("")}}>← Back to sign in</button>}
-      {authMessage&&<div className="ww-auth-message">{authMessage}</div>}{loginError&&<div className="ww-auth-error"><b>!</b><span><strong>{registerMode?"Registration failed":recoveryMode?"Recovery failed":"Sign-in failed"}</strong><small>{loginError}</small></span></div>}<p className="ww-auth-note"><span>✓</span> Session verification is handled by Neon Auth and the World Wallet API.</p></div>}{!recoveryMode&&registerMode&&<p className="ww-register-prompt">Keep your password private and never share your recovery credentials.</p>}</form></section>
+      <><label><span>Password</span><div className="ww-field ww-password-field"><i>⌑</i><input type={showPassword ? "text" : "password"} value={loginPassword} onChange={e=>setLoginPassword(e.target.value)} placeholder="Password" autoComplete="current-password" required/><button type="button" className="ww-password-toggle" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"}>{showPassword ? "◉" : "◌"}</button></div></label><div className="ww-auth-options"><button type="button" onClick={() => {setRecoveryMode(true);setLoginError("");setAuthMessage("")}}>Forgot password?</button></div><button className="ww-auth-submit" type="submit" disabled={authBusy}>{authBusy?"Signing in…":"Sign In"} <b>→</b></button></>}
+      {recoveryMode&&<button className="ww-text-link" type="button" onClick={() => {setRecoveryMode(false);setLoginError("")}}>← Back to sign in</button>}
+      {authMessage&&<div className="ww-auth-message">{authMessage}</div>}{loginError&&<div className="ww-auth-error"><b>!</b><span><strong>{registerMode?"Registration failed":recoveryMode?"Recovery failed":"Sign-in failed"}</strong><small>{loginError}</small></span></div>}<p className="ww-auth-note"><span>✓</span> After sign-in, enter your six-digit security PIN to unlock your wallet.</p></div>}{!recoveryMode&&registerMode&&<p className="ww-register-prompt">Keep your password private and never share your recovery credentials.</p>}</form></section>
     </div>);
   }
 
